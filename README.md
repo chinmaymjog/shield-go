@@ -16,25 +16,158 @@ per-repo setup, nothing for a consumer repo to opt into or maintain.
 goreleaser only cross-compiles `darwin`/`linux` (see
 [`.goreleaser.yaml`](.goreleaser.yaml)).
 
-## Quick start
+## Requirements
+
+- macOS or Linux, `amd64` or `arm64`, with `git` (2.41 or later closes the
+  `.gitattributes` gap described under [Troubleshooting](#troubleshooting)).
+- Network access to `github.com` on the first commit, to download the two
+  engines. That first scan can take 30 seconds or more; later ones use the cache.
+- [Homebrew](https://brew.sh) for the recommended route (not needed for the
+  [manual one](#without-homebrew)).
+
+## Install
+
+### Homebrew
 
 ```sh
 brew tap chinmaymjog/homebrew-shield
-brew trust chinmaymjog/homebrew-shield  # one-time, newer Homebrew versions require this for new taps
+brew trust chinmaymjog/homebrew-shield
 brew install chinmaymjog/homebrew-shield/shield
 shield install
 ```
 
-That's it. Every `git commit` from then on runs gitleaks + trufflehog
-against exactly what's staged. A clean commit passes through silently
-(after a short one-time download the first time each engine runs); a
-commit containing a likely secret is blocked with output telling you what
-was found and how to respond.
+`brew trust` is required once by newer Homebrew versions. If yours says it is an
+unknown command, skip that line.
+
+### Without Homebrew
+
+Set `VERSION` to the [latest release](https://github.com/chinmaymjog/shield-go/releases/latest)
+(without the `v`):
 
 ```sh
-shield uninstall   # run this first, while `shield` is still on PATH
-brew uninstall chinmaymjog/homebrew-shield/shield
+VERSION=X.Y.Z
+OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+BASE=https://github.com/chinmaymjog/shield-go/releases/download/v$VERSION
+curl -fsSLO "$BASE/shield_${VERSION}_${OS}_${ARCH}.tar.gz"
+curl -fsSLO "$BASE/checksums.txt"
+grep "_${OS}_${ARCH}.tar.gz$" checksums.txt | shasum -a 256 -c -
+tar -xzf "shield_${VERSION}_${OS}_${ARCH}.tar.gz" shield
+sudo install -m 755 shield /usr/local/bin/shield
+shield install
 ```
+
+Stop if the `shasum` line does not say `OK`. See
+[Verifying a release](#verifying-a-release) for the stronger checks.
+
+### What `shield install` changes
+
+It sets git's **global** `core.hooksPath` to `~/.sourceguard-shield/hooks` and
+writes the hook scripts there. If you already had a global `core.hooksPath`, it
+is replaced: shield prints the old value and the command to restore it, and
+those hooks do not run while shield is installed.
+
+## Check that it works
+
+In a throwaway repository, commit a fake token (random, so it is not a real
+credential):
+
+```sh
+git init shield-test && cd shield-test
+printf 'GITHUB_TOKEN=ghp_%s\n' "$(openssl rand -hex 18)" > config.env
+git add config.env
+git commit -m "should be blocked"
+```
+
+The commit must fail, ending with
+`SourceGuard Shield: potential secret(s) detected. Commit blocked.` If it
+succeeds, see [Troubleshooting](#troubleshooting). Then delete the directory:
+
+```sh
+cd .. && rm -rf shield-test
+```
+
+From then on every `git commit` scans what is staged. A clean commit prints one
+`scanning N staged file(s)` line and goes through.
+
+## Upgrade
+
+With Homebrew. Use the full name: plain `shield` also names an unrelated cask.
+
+```sh
+brew update
+brew upgrade chinmaymjog/homebrew-shield/shield
+shield install
+```
+
+Without Homebrew, repeat the [manual install](#without-homebrew) with the new
+`VERSION`. Run `shield install` again in both cases, so the hook scripts match
+the new binary.
+
+Releases up to and including v0.3.0 can miss secrets in two cases: an
+uncommitted `.gitleaksignore` suppresses findings, and `color.ui=always` or
+`color.diff=always` in git config stops gitleaks seeing anything. Upgrade to a
+later release; `shield version` shows yours.
+
+## Uninstall
+
+Run `shield uninstall` **first**, while `shield` is still installed:
+
+```sh
+shield uninstall
+brew uninstall chinmaymjog/homebrew-shield/shield
+brew untap chinmaymjog/homebrew-shield
+```
+
+Without Homebrew, replace the two `brew` lines with
+`sudo rm /usr/local/bin/shield`.
+
+`shield uninstall` unsets `core.hooksPath` (only if it still points at shield)
+and removes the hook scripts and cached engines. It does not restore an earlier
+`core.hooksPath`, and it leaves your deny-list file
+(`~/.config/shield/denylist`) for you to delete.
+
+## Configuration
+
+Nothing needs configuring. These are the knobs:
+
+| Setting | Effect |
+| --- | --- |
+| `.gitleaksignore` in a repo | Suppresses listed gitleaks findings, once committed. See [False positives](#false-positives). |
+| `~/.config/shield/denylist` | Private terms to block. See [Deny-list guard](#deny-list-guard). |
+| `SHIELD_DENYLIST_FILE` | Use a different deny-list file. Otherwise `$XDG_CONFIG_HOME/shield/denylist`, then `~/.config/shield/denylist`. |
+| `SOURCEGUARD_SHIELD_HOME` | Where hooks and engines live (default `~/.sourceguard-shield`). It must be set both for `shield install` and in every environment that commits, so put it in your shell profile. |
+| `SG_SHIELD_DEEP_CONFLICT_SCAN=true` | Make `shield check-conflicts` walk the whole home directory. |
+
+The detection rules and engine versions are built into the binary; changing
+them means building your own (see [Forking](#forking-this-for-your-own-org)).
+
+### False positives
+
+For a gitleaks finding that is not a secret, either:
+
+- add the `Fingerprint:` line from the output to `.gitleaksignore` at the top of
+  the repository, commit that file **on its own**, then commit the rest; or
+- put a `gitleaks:allow` comment on the line. This applies immediately, in the
+  same commit, so look for it in code review.
+
+A trufflehog finding is a *verified* credential: the provider accepted it.
+Rotate or revoke it.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| A commit with a fake token succeeds | Check `git config --show-origin core.hooksPath` inside that repo. A repo-level value (Husky and similar) overrides shield: see [Local hooksPath conflicts](#local-hookspath-conflicts). No value at all: run `shield install`. Also make sure the fake token has the right [shape](#what-shield-catches-and-what-it-wont). |
+| `shield: could not locate the shield binary` on every commit | shield was removed without `shield uninstall`. Reinstall it, or undo by hand: `git config --global --unset core.hooksPath && rm -rf ~/.sourceguard-shield` |
+| `shield: failed to prepare gitleaks` or `trufflehog` | The download failed. Check access to `github.com` (`HTTPS_PROXY` is honoured) and commit again. A checksum mismatch installs nothing, on purpose. |
+| trufflehog fails with no finding | It could not run or reach a provider; check the network and commit again. |
+| `brew upgrade shield` says `Cask 'shield' is not installed` | Use the full name, `chinmaymjog/homebrew-shield/shield`. |
+| Other hooks stopped running after `shield install` | Run `git config --global core.hooksPath`. Shield forwards each repo's own `.git/hooks`, but not a previous global hooks directory. |
+
+`git commit --no-verify` skips the hook altogether. With git older than 2.41, a
+`.gitattributes` entry such as `*.env -diff` also hides those files from
+gitleaks.
 
 ## Verifying a release
 
@@ -72,7 +205,8 @@ On each `git commit`, the installed hook runs `shield hook-run`, which:
    if you're not inside a git repo at all.
 2. Downloads and caches gitleaks/trufflehog on first use — see
    [Engine versions](#engine-versions-gitleaks--trufflehog) below.
-3. Runs `gitleaks protect --staged` directly against the git index diff.
+3. Runs `gitleaks protect --staged` against the git index diff, from an empty
+   directory, so nothing in your working tree can configure or silence it.
 4. Snapshots the staged files (as they are in the index, not the working
    tree) into a temp directory and runs `trufflehog filesystem
    --only-verified` against it — trufflehog has no staged-diff mode, so
@@ -83,14 +217,11 @@ Only what's staged in *this* commit is scanned — pre-existing secrets
 elsewhere in a repo's history are out of scope for a pre-commit hook by
 design; that's a job for a separate history/continuous scanner.
 
-A gitleaks false positive can be suppressed per-repo via a
-`.gitleaksignore` file (fingerprint-based). Only the version **already
-committed at `HEAD`** is honoured, so an entry never suppresses a finding
-in the same commit that adds it: commit the ignore file on its own first,
-then the file it covers. If the working-tree copy differs from `HEAD`,
-shield warns and uses the committed one. A trufflehog finding is a *verified* credential — the tool
-actually confirmed it works against the live provider — so the answer is
-to rotate/revoke it, not suppress it.
+A gitleaks false positive can be suppressed (see
+[False positives](#false-positives)). Only the version of `.gitleaksignore`
+**already committed at `HEAD`** is honoured, so an entry never suppresses a
+finding in the same commit that adds it. If the working-tree copy differs from
+`HEAD`, shield warns and uses the committed one.
 
 ## What shield catches (and what it won't)
 
@@ -302,14 +433,37 @@ export SOURCEGUARD_SHIELD_HOME=$(mktemp -d) # isolates shield's state dir
 ./bin/shield uninstall
 ```
 
+## Testing
+
+[`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) runs on disposable
+macOS and Ubuntu runners:
+
+- builds the pull request's code, installs it as the global hook and checks that
+  real commits are blocked and allowed ([`scripts/e2e.sh`](scripts/e2e.sh));
+- installs that code with `brew`;
+- installs the **published** release both ways described above, then blocks a
+  commit, upgrades and uninstalls. This job also runs weekly.
+
+What is faked: the credentials are random strings, so trufflehog's live
+verification never finds anything and the blocks come from gitleaks and the
+deny-list. The pull-request `brew` job uses a temporary local tap and locally
+built, unsigned archives in place of a GitHub release. Publishing a release is
+not tested.
+
 ## Releasing
+
+Release tags cannot be moved or deleted, and published releases are immutable.
+If anything fails after the release is published, fix it and release the next
+patch version; do not re-run the old tag.
 
 Push a `vX.Y.Z` tag to `main`. A GitHub Actions workflow runs
 [goreleaser](https://goreleaser.com) (see
 [`.goreleaser.yaml`](.goreleaser.yaml)), which cross-builds
 `darwin`/`linux` × `amd64`/`arm64` binaries, publishes a GitHub Release
 with the archives attached, and pushes the matching `Formula/shield.rb` to
-the configured Homebrew tap.
+the configured Homebrew tap. Before publishing anything, the workflow runs the
+tests and checks that `HOMEBREW_TAP_TOKEN` can still reach the tap. The tap's
+`main` is protected, so that token must belong to one of its admins.
 
 ## Commands
 

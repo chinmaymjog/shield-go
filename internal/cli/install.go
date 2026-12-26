@@ -65,11 +65,15 @@ func runInstall(args []string) int {
 		}
 	}
 
+	previous, _ := currentGlobalHooksPath()
 	if err := exec.Command("git", "config", "--global", "core.hooksPath", hooksDir).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "shield: could not set git core.hooksPath:", err)
 		return 1
 	}
 
+	if warning := replacedHooksPathWarning(previous, hooksDir); warning != "" {
+		fmt.Fprintln(os.Stderr, warning)
+	}
 	fmt.Println("✅ SourceGuard Shield installed.")
 	fmt.Println("   core.hooksPath =", hooksDir)
 	fmt.Println("   Every repo on this machine is now protected — no per-repo setup needed.")
@@ -81,6 +85,17 @@ func runInstall(args []string) int {
 	// Non-fatal — install still succeeds either way.
 	runCheckConflicts(nil)
 	return 0
+}
+
+// replacedHooksPathWarning tells the user that install overwrote a global
+// core.hooksPath of their own, which `shield uninstall` will not restore.
+func replacedHooksPathWarning(previous, ours string) string {
+	if previous == "" || previous == ours {
+		return ""
+	}
+	return fmt.Sprintf("⚠️  Global core.hooksPath was %q; it now points at shield, so hooks there no longer run.\n"+
+		"   `shield uninstall` does not restore it. To go back: git config --global core.hooksPath %s",
+		previous, shq(previous))
 }
 
 // hookScript is the pre-commit script installed at <hooksDir>/pre-commit.
