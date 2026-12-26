@@ -69,6 +69,10 @@ shield does not trust:
   trufflehog scans a snapshot of exactly the staged files with
   `--only-verified`. Either failing blocks the commit. gitleaks runs with
   `--redact` so findings do not print the secret.
+- **Scan isolation:** gitleaks always loads `.gitleaksignore` from the directory
+  it scans, and finds nothing in a coloured diff. So shield runs it from an empty
+  directory holding only the committed ignore file, with colour off and repo
+  `.gitattributes` ignored. Releases up to v0.3.0 do none of this.
 - **Residual:** detection is shape- and verification-based. See the README's
   [What shield catches](../README.md#what-shield-catches-and-what-it-wont).
 
@@ -191,6 +195,12 @@ coverage that is not there.
   `.gitleaksignore` in its history can still suppress findings in later commits
   without the developer having reviewed it, and shield does not report when an
   entry actually suppressed something. (#46)
+- **Inline `gitleaks:allow` comments are honoured**, including in the commit
+  that adds the secret. Review is the control.
+- **git older than 2.41** still applies `.gitattributes`, so a file marked
+  `-diff` is not scanned by gitleaks.
+- **A previous global `core.hooksPath` is replaced** by `shield install`, which
+  warns but does not chain to it or restore it.
 - **History.** Only what is staged in this commit is scanned. Secrets already in
   history, or in unstaged files, are out of scope.
 - **Deletions and mode changes are not scanned.** The staged-file filter is

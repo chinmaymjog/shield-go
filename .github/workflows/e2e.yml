@@ -1,9 +1,10 @@
 name: End-to-end
 
-# Builds shield, installs it as the global git hook on the runner (isolated
-# HOME), and checks that a clean commit passes and a commit with a generated
-# fake credential is blocked. See scripts/e2e.sh. The runner is the disposable
-# environment; no secrets are used. Not a required check: path-filtered on PRs.
+# Installs shield the ways the README describes on disposable runners and checks
+# with real commits and real engines what is blocked (scripts/e2e.sh). The
+# README's "Testing" section says what is faked. No secrets are used. Weekly too,
+# because the published release and the tap change without a change here. Not a
+# required check: path-filtered on PRs.
 on:
   pull_request:
     paths:
@@ -12,7 +13,11 @@ on:
       - scripts/e2e.sh
       - go.mod
       - go.sum
+      - .goreleaser.yaml
+      - README.md
       - .github/workflows/e2e.yml
+  schedule:
+    - cron: "29 5 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -22,11 +27,20 @@ concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ANALYTICS: "1"
+
 jobs:
-  e2e:
-    name: Hook install and block
-    runs-on: ubuntu-latest
+  source:
+    name: Build from source (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -34,5 +48,85 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
-      - name: Run end-to-end script
-        run: scripts/e2e.sh
+      - run: scripts/e2e.sh
+
+  brew-local:
+    name: brew install of this code (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Build archives and formula as a release would
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --snapshot --clean --skip=sign,sbom,publish
+      - name: Put Homebrew on PATH (Linux)
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - name: Install from a temporary local tap
+        run: |
+          brew tap-new --no-git shield-ci/local
+          brew trust shield-ci/local || true
+          sed "s#https://github.com/chinmaymjog/shield-go/releases/download/[^/]*/#file://$PWD/dist/#" \
+            dist/homebrew/Formula/shield.rb > "$(brew --repository shield-ci/local)/Formula/shield.rb"
+          brew install shield-ci/local/shield
+          brew test shield-ci/local/shield
+      - name: Block a real commit with the installed binary
+        run: E2E_INSTALLED=1 scripts/e2e.sh
+
+  published:
+    name: Published release (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Put Homebrew on PATH (Linux)
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - name: Install with Homebrew, as in the README
+        run: |
+          brew update
+          brew tap chinmaymjog/homebrew-shield
+          brew trust chinmaymjog/homebrew-shield || true
+          brew install chinmaymjog/homebrew-shield/shield
+      - name: Block a real commit
+        run: E2E_INSTALLED=1 E2E_PUBLISHED=1 scripts/e2e.sh
+      - name: Upgrade and uninstall, as in the README
+        run: |
+          brew upgrade chinmaymjog/homebrew-shield/shield
+          shield install
+          shield uninstall
+          brew uninstall chinmaymjog/homebrew-shield/shield
+          brew untap chinmaymjog/homebrew-shield
+          ! command -v shield
+      - name: Install without Homebrew, using the README's own commands
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq '.tagName | ltrimstr("v")')"
+          awk '/^### Without Homebrew/{s=1} s&&/^```sh/{f=1;next} f&&/^```/{exit} f' README.md \
+            | sed "s/^VERSION=.*/VERSION=$version/" > "$RUNNER_TEMP/install.sh"
+          cd "$RUNNER_TEMP"
+          HOME="$RUNNER_TEMP/manual-home" bash -euxo pipefail install.sh
+      - name: Block a real commit with the manual install
+        run: |
+          test "$(command -v shield)" = /usr/local/bin/shield
+          E2E_INSTALLED=1 E2E_PUBLISHED=1 scripts/e2e.sh

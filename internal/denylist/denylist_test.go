@@ -325,3 +325,17 @@ func TestInitWritesPrivateFileOnceAndInvalidConfigBlocks(t *testing.T) {
 		t.Error("an invalid config must block, not silently disable the guard")
 	}
 }
+
+func TestPreCommitIgnoresColourConfig(t *testing.T) {
+	dir := newRepo(t)
+	inScope(t, dir)
+	run(t, dir, "config", "color.ui", "always")
+	commitFile(t, dir, "ok.txt", "fine\n", "base")
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("the "+term+" word\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, dir, "add", "a.txt")
+	if rc, out := capture(t, PreCommit); rc != 1 {
+		t.Fatalf("coloured diff hid the term: rc = %d, output: %s", rc, out)
+	}
+}
