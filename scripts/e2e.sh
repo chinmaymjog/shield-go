@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# End-to-end test: build shield, install it as the global git hook in an
-# isolated HOME, then check that a clean commit passes and a commit containing
-# a (randomly generated, fake) credential is blocked. Touches nothing outside
-# the temp directory. Needs network: shield downloads gitleaks/trufflehog on
-# first use.
+# End-to-end test: install shield as the global git hook in an isolated HOME,
+# then check with real commits and the real engines what passes and what is
+# blocked. Touches nothing outside the temp directory. Needs network: shield
+# downloads gitleaks/trufflehog on first use.
+#
+#   E2E_INSTALLED=1  test the `shield` already on PATH instead of building
+#   E2E_PUBLISHED=1  skip checks for fixes that may not be released yet
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,9 +14,13 @@ trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
 
 # Build first, with the real HOME, so Go's module/toolchain cache is reused.
-echo "==> build"
-(cd "$root" && go build -o "$work/bin/shield" ./cmd/shield)
-export PATH="$work/bin:$PATH"
+if [ -z "${E2E_INSTALLED:-}" ]; then
+  echo "==> build"
+  (cd "$root" && go build -o "$work/bin/shield" ./cmd/shield)
+  export PATH="$work/bin:$PATH"
+fi
+command -v shield && shield version
+unset XDG_CONFIG_HOME # would otherwise point outside the isolated HOME
 
 export HOME="$work/home"
 export SOURCEGUARD_SHIELD_HOME="$work/home/.sourceguard-shield"
@@ -49,6 +55,32 @@ if grep -q "$token" "$work/out.txt"; then
   echo "FAIL: hook output leaked the full credential"; exit 1
 fi
 test "$(git rev-list --count HEAD)" = "1" || { echo "FAIL: blocked commit was recorded"; exit 1; }
+
+if [ -z "${E2E_PUBLISHED:-}" ]; then
+  must_block() { # label
+    if git commit -q -m "$1" >"$work/out.txt" 2>&1; then
+      echo "FAIL: $1: commit with a credential was allowed"; cat "$work/out.txt"; exit 1
+    fi
+    grep -q "potential secret" "$work/out.txt" || { echo "FAIL: $1: blocked for another reason"; cat "$work/out.txt"; exit 1; }
+  }
+  echo "==> an uncommitted .gitleaksignore must not suppress"
+  echo "config.env:github-pat:1" > .gitleaksignore
+  must_block "uncommitted ignore file"
+  echo "==> colour settings must not hide the diff"
+  git config --global color.ui always
+  must_block "color.ui=always"
+  git config --global --unset color.ui
+  echo "==> a -diff attribute must not hide the file"
+  echo '*.env -diff' > .gitattributes
+  git add .gitattributes
+  must_block "-diff attribute"
+  git reset -q; rm .gitattributes
+  echo "==> a committed .gitleaksignore is honoured"
+  git add .gitleaksignore
+  git commit -q -m "add ignore file"
+  git add config.env
+  git commit -q -m "ignored finding"
+fi
 
 echo "==> deny-list guard: blocks in scope, leaves other repos alone, never prints the term"
 fake="zzforbidden$(openssl rand -hex 3)"

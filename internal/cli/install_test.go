@@ -225,3 +225,15 @@ func TestInstallReplacesSymlinkedHookWithoutWritingThrough(t *testing.T) {
 		t.Fatalf("pre-commit should be a regular file after install (err %v, mode %v)", err, info.Mode())
 	}
 }
+
+func TestReplacedHooksPathWarning(t *testing.T) {
+	for _, previous := range []string{"", "/home/x/.sourceguard-shield/hooks"} {
+		if got := replacedHooksPathWarning(previous, "/home/x/.sourceguard-shield/hooks"); got != "" {
+			t.Errorf("previous %q: unexpected warning %q", previous, got)
+		}
+	}
+	got := replacedHooksPathWarning("/home/x/my hooks", "/home/x/.sourceguard-shield/hooks")
+	if !strings.Contains(got, "core.hooksPath '/home/x/my hooks'") {
+		t.Errorf("warning does not say how to restore the old value: %q", got)
+	}
+}
