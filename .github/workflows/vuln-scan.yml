@@ -7,11 +7,6 @@ name: Vulnerability scan
 # Also runs weekly because new advisories are published against unchanged code.
 on:
   pull_request:
-    paths:
-      - "**.go"
-      - go.mod
-      - go.sum
-      - .github/workflows/vuln-scan.yml
   push:
     branches: [main]
   schedule:
