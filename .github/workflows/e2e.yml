@@ -116,7 +116,7 @@ jobs:
           shield uninstall
           brew uninstall chinmaymjog/homebrew-shield/shield
           brew untap chinmaymjog/homebrew-shield
-          ! command -v shield
+          test ! -e "$(brew --prefix)/bin/shield"
       - name: Install without Homebrew, using the README's own commands
         env:
           GH_TOKEN: ${{ github.token }}
