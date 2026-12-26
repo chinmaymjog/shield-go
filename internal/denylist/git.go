@@ -67,6 +67,9 @@ func load() (*Config, int) {
 
 // diffLocations runs a git command that prints a unified diff and scans it.
 func diffLocations(c *Config, dir string, args ...string) []string {
+	// Colour or a textconv filter from the user's git config would change the
+	// diff text and hide matches.
+	args = append([]string{"-c", "color.diff=false", args[0], "--no-textconv"}, args[1:]...)
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
 	pipe, err := cmd.StdoutPipe()
