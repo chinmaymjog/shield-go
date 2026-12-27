@@ -340,6 +340,24 @@ that repo's existing hook manager also invoke shield's hook — `shield
 check-conflicts` prints the exact line to add (e.g. to `.husky/pre-commit`)
 for each conflicting repo it finds.
 
+shield cannot warn you at commit time: in such a repo its hook never runs. A
+repo that adds an override after install is only found the next time you run the
+check. To run it daily, add this line with `crontab -e`, replacing
+`/path/to/shield` with the output of `command -v shield`:
+
+```text
+0 10 * * * /path/to/shield check-conflicts | grep -B1 'NOT scanned' > "$HOME/.shield-conflicts"
+```
+
+Then add this to your shell profile, so a new terminal lists any unscanned repo:
+
+```sh
+[ -s "$HOME/.shield-conflicts" ] && cat "$HOME/.shield-conflicts"
+```
+
+The check covers the same directories as above; pass a root if your repos live
+elsewhere.
+
 ## Repos' own `.git/hooks`
 
 Once a global `core.hooksPath` is set, git ignores each repo's own

@@ -163,7 +163,9 @@ developer roots (`~/repos`, `~/src`, `~/work`, `~/workspace`, or the whole home
 directory with `SG_SHIELD_DEEP_CONFLICT_SCAN=true`) and report repos whose local
 `core.hooksPath` overrides shield's. The check is informational and only runs
 when invoked, so a repo that adds an override later is not noticed until it is
-run again. `--no-verify` is not defended against (see below).
+run again. This cannot be closed from inside the hook, which never runs in such a
+repo; the README shows how to run the check daily. `--no-verify` is not defended
+against (see below).
 
 Because a global hooks path disables each repo's own `.git/hooks`, shield also
 installs shims that forward every standard hook to the repo's own copy. This
@@ -197,6 +199,8 @@ coverage that is not there.
   entry actually suppressed something. (#46)
 - **Inline `gitleaks:allow` comments are honoured**, including in the commit
   that adds the secret. Review is the control.
+- **Overrides added after install** are not noticed until
+  `shield check-conflicts` runs again (see above). (#48)
 - **git older than 2.41** still applies `.gitattributes`, so a file marked
   `-diff` is not scanned by gitleaks.
 - **A previous global `core.hooksPath` is replaced** by `shield install`, which
@@ -233,4 +237,3 @@ coverage that is not there.
 | Confirm the first signed release verifies as documented | follow-up to #39 |
 | Report when a committed `.gitleaksignore` entry suppresses a finding | follow-up to #46 |
 | Check what trufflehog prints for a finding | not yet filed |
-| Surface `core.hooksPath` overrides that appear after install | #48 |
