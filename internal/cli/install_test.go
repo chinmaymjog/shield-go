@@ -9,21 +9,21 @@ import (
 )
 
 func TestHookScriptResolvesViaPATHFirst(t *testing.T) {
-	script := hookScript("/home/dev/bin/shield")
+	script := hookScript("/home/dev/bin/sievehook")
 	if !strings.HasPrefix(script, "#!/bin/sh\n") {
 		t.Fatalf("hookScript() does not start with a shebang: %q", script)
 	}
-	if !strings.Contains(script, "command -v shield") {
+	if !strings.Contains(script, "command -v sievehook") {
 		t.Errorf("hookScript() does not check $PATH first: %q", script)
 	}
-	if !strings.Contains(script, "SHIELD=shield") {
-		t.Errorf("hookScript() does not exec the PATH-resolved shield: %q", script)
+	if !strings.Contains(script, "SIEVEHOOK=sievehook") {
+		t.Errorf("hookScript() does not exec the PATH-resolved sievehook: %q", script)
 	}
 }
 
 func TestHookScriptFallsBackToWellKnownLocations(t *testing.T) {
 	script := hookScript("")
-	for _, loc := range wellKnownShieldLocations {
+	for _, loc := range wellKnownSievehookLocations {
 		if !strings.Contains(script, shq(loc)) {
 			t.Errorf("hookScript() missing fallback for %q:\n%s", loc, script)
 		}
@@ -31,8 +31,8 @@ func TestHookScriptFallsBackToWellKnownLocations(t *testing.T) {
 }
 
 func TestHookScriptIncludesSelfHintLast(t *testing.T) {
-	script := hookScript("/home/dev/bin/shield")
-	if !strings.Contains(script, shq("/home/dev/bin/shield")) {
+	script := hookScript("/home/dev/bin/sievehook")
+	if !strings.Contains(script, shq("/home/dev/bin/sievehook")) {
 		t.Errorf("hookScript() does not include the self-path hint:\n%s", script)
 	}
 }
@@ -40,7 +40,7 @@ func TestHookScriptIncludesSelfHintLast(t *testing.T) {
 func TestHookScriptErrorsIfNothingFound(t *testing.T) {
 	script := hookScript("")
 	if !strings.Contains(script, "exit 1") {
-		t.Errorf("hookScript() has no failure path when shield can't be located:\n%s", script)
+		t.Errorf("hookScript() has no failure path when sievehook can't be located:\n%s", script)
 	}
 }
 
@@ -49,7 +49,7 @@ func TestHookScriptErrorsIfNothingFound(t *testing.T) {
 // above wouldn't: an unterminated quote or bad escape would make even the
 // unreachable branches fail to parse.
 func TestHookScriptIsValidShell(t *testing.T) {
-	script := hookScript("/weird 'path/with spaces/shield")
+	script := hookScript("/weird 'path/with spaces/sievehook")
 	cmd := exec.Command("sh", "-n", "/dev/stdin")
 	cmd.Stdin = strings.NewReader(script)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -78,7 +78,7 @@ func TestForwardScriptsAreValidShell(t *testing.T) {
 }
 
 // TestShimsRunRepoHooks runs the real shims in a temp repo: the pre-commit
-// shim (with a fake shield on PATH) must chain to the repo hook, a failing
+// shim (with a fake sievehook on PATH) must chain to the repo hook, a failing
 // scan must block it, and a forwarding shim must exec the repo's hook.
 func TestShimsRunRepoHooks(t *testing.T) {
 	dir := t.TempDir()
@@ -92,7 +92,7 @@ func TestShimsRunRepoHooks(t *testing.T) {
 	run(exec.Command("git", "init", "-q", repo))
 	bin := filepath.Join(dir, "bin")
 	os.MkdirAll(bin, 0o755)
-	os.WriteFile(filepath.Join(bin, "shield"), []byte("#!/bin/sh\nexit ${FAKE_SCAN_RC:-0}\n"), 0o755)
+	os.WriteFile(filepath.Join(bin, "sievehook"), []byte("#!/bin/sh\nexit ${FAKE_SCAN_RC:-0}\n"), 0o755)
 	hooks := filepath.Join(repo, ".git", "hooks")
 	marker := filepath.Join(dir, "marker")
 	for _, n := range []string{"pre-commit", "pre-push"} {
@@ -129,16 +129,16 @@ func TestShimsRunRepoHooks(t *testing.T) {
 	run(shim("pp2", forwardScript("pre-push")))
 }
 
-// isolateInstall points shield's state, git's global config and HOME at temp
-// dirs so runInstall cannot touch the real machine. It returns the shield home.
+// isolateInstall points sievehook's state, git's global config and HOME at temp
+// dirs so runInstall cannot touch the real machine. It returns the sievehook home.
 func isolateInstall(t *testing.T) string {
 	t.Helper()
 	fakeHome := t.TempDir()
-	shieldHome := filepath.Join(fakeHome, "shield-home")
+	sievehookHome := filepath.Join(fakeHome, "sievehook-home")
 	t.Setenv("HOME", fakeHome)
-	t.Setenv("SOURCEGUARD_SHIELD_HOME", shieldHome)
+	t.Setenv("SIEVEHOOK_HOME", sievehookHome)
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(fakeHome, "gitconfig"))
-	return shieldHome
+	return sievehookHome
 }
 
 func assertMode(t *testing.T, path string, want os.FileMode) {
@@ -153,14 +153,14 @@ func assertMode(t *testing.T, path string, want os.FileMode) {
 }
 
 func TestInstallCreatesPrivateDirsAndHooks(t *testing.T) {
-	shieldHome := isolateInstall(t)
+	sievehookHome := isolateInstall(t)
 
 	if rc := runInstall(nil); rc != 0 {
 		t.Fatalf("runInstall = %d, want 0", rc)
 	}
 
-	hooks := filepath.Join(shieldHome, "hooks")
-	assertMode(t, shieldHome, 0o700)
+	hooks := filepath.Join(sievehookHome, "hooks")
+	assertMode(t, sievehookHome, 0o700)
 	assertMode(t, hooks, 0o700)
 	for _, name := range []string{"pre-commit", "commit-msg", "pre-push", "post-checkout"} {
 		assertMode(t, filepath.Join(hooks, name), 0o700)
@@ -168,12 +168,12 @@ func TestInstallCreatesPrivateDirsAndHooks(t *testing.T) {
 }
 
 func TestReinstallTightensLooseDirsAndFiles(t *testing.T) {
-	shieldHome := isolateInstall(t)
-	hooks := filepath.Join(shieldHome, "hooks")
+	sievehookHome := isolateInstall(t)
+	hooks := filepath.Join(sievehookHome, "hooks")
 	if err := os.MkdirAll(hooks, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(shieldHome, 0o755); err != nil {
+	if err := os.Chmod(sievehookHome, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	loose := filepath.Join(hooks, "pre-commit")
@@ -188,7 +188,7 @@ func TestReinstallTightensLooseDirsAndFiles(t *testing.T) {
 		t.Fatalf("runInstall = %d, want 0", rc)
 	}
 
-	assertMode(t, shieldHome, 0o700)
+	assertMode(t, sievehookHome, 0o700)
 	assertMode(t, hooks, 0o700)
 	assertMode(t, loose, 0o700)
 	got, err := os.ReadFile(loose)
@@ -200,8 +200,8 @@ func TestReinstallTightensLooseDirsAndFiles(t *testing.T) {
 // A planted symlink at a hook path must be replaced, not written through to
 // wherever it points.
 func TestInstallReplacesSymlinkedHookWithoutWritingThrough(t *testing.T) {
-	shieldHome := isolateInstall(t)
-	hooks := filepath.Join(shieldHome, "hooks")
+	sievehookHome := isolateInstall(t)
+	hooks := filepath.Join(sievehookHome, "hooks")
 	if err := os.MkdirAll(hooks, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -227,12 +227,12 @@ func TestInstallReplacesSymlinkedHookWithoutWritingThrough(t *testing.T) {
 }
 
 func TestReplacedHooksPathWarning(t *testing.T) {
-	for _, previous := range []string{"", "/home/x/.sourceguard-shield/hooks"} {
-		if got := replacedHooksPathWarning(previous, "/home/x/.sourceguard-shield/hooks"); got != "" {
+	for _, previous := range []string{"", "/home/x/.sievehook/hooks"} {
+		if got := replacedHooksPathWarning(previous, "/home/x/.sievehook/hooks"); got != "" {
 			t.Errorf("previous %q: unexpected warning %q", previous, got)
 		}
 	}
-	got := replacedHooksPathWarning("/home/x/my hooks", "/home/x/.sourceguard-shield/hooks")
+	got := replacedHooksPathWarning("/home/x/my hooks", "/home/x/.sievehook/hooks")
 	if !strings.Contains(got, "core.hooksPath '/home/x/my hooks'") {
 		t.Errorf("warning does not say how to restore the old value: %q", got)
 	}

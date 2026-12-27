@@ -17,7 +17,7 @@ func writeConfig(t *testing.T, body string) string {
 	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("SHIELD_DENYLIST_FILE", p)
+	t.Setenv("SIEVEHOOK_DENYLIST_FILE", p)
 	return p
 }
 
@@ -305,7 +305,7 @@ func TestCheckFindsHistory(t *testing.T) {
 
 func TestInitWritesPrivateFileOnceAndInvalidConfigBlocks(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "cfg", "denylist")
-	t.Setenv("SHIELD_DENYLIST_FILE", p)
+	t.Setenv("SIEVEHOOK_DENYLIST_FILE", p)
 	if Init() != 0 {
 		t.Fatal("Init failed")
 	}

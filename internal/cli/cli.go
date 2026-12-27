@@ -1,6 +1,6 @@
-// Package cli dispatches shield's subcommands.
+// Package cli dispatches sievehook's subcommands.
 //
-// There's no cobra/pflag here on purpose: shield only has a handful of
+// There's no cobra/pflag here on purpose: sievehook only has a handful of
 // subcommands, and the stdlib "flag" package plus a small switch statement
 // covers that with zero third-party dependencies. For a security tool whose
 // entire job is catching leaked secrets, a smaller dependency graph is a
@@ -13,7 +13,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/chinmaymjog/shield-go/internal/version"
+	"github.com/chinmaymjog/sievehook/internal/version"
 )
 
 // Run executes the subcommand named by args[0] and returns a process exit
@@ -42,22 +42,22 @@ func Run(args []string) int {
 		printUsage(os.Stdout)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "shield: unknown command %q\n\n", args[0])
+		fmt.Fprintf(os.Stderr, "sievehook: unknown command %q\n\n", args[0])
 		printUsage(os.Stderr)
 		return 2
 	}
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprint(w, `Usage: shield <command> [flags]
+	fmt.Fprint(w, `Usage: sievehook <command> [flags]
 
 Commands:
-  install           set up shield as the global git pre-commit hook
-  uninstall         remove shield's global git pre-commit hook
+  install           set up sievehook as the global git pre-commit hook
+  uninstall         remove sievehook's global git pre-commit hook
   hook-run          run as the git pre-commit hook (scans staged files)
   check-conflicts   report repos with a conflicting local core.hooksPath
   denylist          block commits and pushes that add terms from a private list
-  version           print the shield version
+  version           print the sievehook version
 
 `)
 }

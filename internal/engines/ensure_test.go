@@ -13,7 +13,7 @@ import (
 // no network call), alongside stale versions and unrelated files, and checks
 // that only the stale versions of the same engine are removed.
 func TestEnsure_PrunesOtherVersionsOfSameEngine(t *testing.T) {
-	t.Setenv("SOURCEGUARD_SHIELD_HOME", t.TempDir())
+	t.Setenv("SIEVEHOOK_HOME", t.TempDir())
 	binDir, err := BinDir()
 	if err != nil {
 		t.Fatal(err)

@@ -26,7 +26,7 @@ func TestRunPasses_NonZeroExit(t *testing.T) {
 }
 
 func TestRunPasses_CommandNotFound(t *testing.T) {
-	ok, err := runPasses(exec.Command("shield-go-test-nonexistent-binary"))
+	ok, err := runPasses(exec.Command("sievehook-test-nonexistent-binary"))
 	if err == nil {
 		t.Fatal("runPasses() error = nil, want an error for a missing binary")
 	}

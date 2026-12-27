@@ -13,8 +13,8 @@ import (
 )
 
 func TestBinDir_CreatesPrivateDirs(t *testing.T) {
-	home := filepath.Join(t.TempDir(), "shield-home")
-	t.Setenv("SOURCEGUARD_SHIELD_HOME", home)
+	home := filepath.Join(t.TempDir(), "sievehook-home")
+	t.Setenv("SIEVEHOOK_HOME", home)
 
 	bin, err := BinDir()
 	if err != nil {
@@ -33,7 +33,7 @@ func TestBinDir_CreatesPrivateDirs(t *testing.T) {
 
 func TestBinDir_TightensLooseDirsWeOwn(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("SOURCEGUARD_SHIELD_HOME", home)
+	t.Setenv("SIEVEHOOK_HOME", home)
 	loose := filepath.Join(home, "bin")
 	if err := os.Mkdir(loose, 0o755); err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestEnsure_ReplacesUntrustedCachedBinary(t *testing.T) {
 	}
 	spec := serveFakeReleaseFor(t, runtime.GOOS, assetArch)
 
-	t.Setenv("SOURCEGUARD_SHIELD_HOME", t.TempDir())
+	t.Setenv("SIEVEHOOK_HOME", t.TempDir())
 	binDir, err := BinDir()
 	if err != nil {
 		t.Fatal(err)

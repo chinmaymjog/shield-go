@@ -5,21 +5,21 @@ import (
 	"path/filepath"
 )
 
-// Home returns shield's state directory (cached engine binaries, the
-// installed hook script), honoring the SOURCEGUARD_SHIELD_HOME override.
+// Home returns sievehook's state directory (cached engine binaries, the
+// installed hook script), honoring the SIEVEHOOK_HOME override.
 func Home() (string, error) {
-	if h := os.Getenv("SOURCEGUARD_SHIELD_HOME"); h != "" {
+	if h := os.Getenv("SIEVEHOOK_HOME"); h != "" {
 		return h, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".sourceguard-shield"), nil
+	return filepath.Join(home, ".sievehook"), nil
 }
 
 // BinDir returns the directory cached engine binaries live in, creating it
-// if necessary. shield executes whatever is cached here on every commit, so
+// if necessary. sievehook executes whatever is cached here on every commit, so
 // both the state directory and this one must be owned by the current user and
 // closed to group/other: loose permissions on a directory we own are
 // tightened to 0700, and a directory owned by someone else is refused.

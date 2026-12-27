@@ -26,20 +26,20 @@ type Config struct {
 	Dir      *regexp.Regexp // scope: matches the repository's top-level path
 }
 
-// FilePath returns where the deny-list file is expected: $SHIELD_DENYLIST_FILE,
-// else $XDG_CONFIG_HOME/shield/denylist, else ~/.config/shield/denylist.
+// FilePath returns where the deny-list file is expected: $SIEVEHOOK_DENYLIST_FILE,
+// else $XDG_CONFIG_HOME/sievehook/denylist, else ~/.config/sievehook/denylist.
 func FilePath() string {
-	if p := os.Getenv("SHIELD_DENYLIST_FILE"); p != "" {
+	if p := os.Getenv("SIEVEHOOK_DENYLIST_FILE"); p != "" {
 		return p
 	}
 	if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {
-		return filepath.Join(x, "shield", "denylist")
+		return filepath.Join(x, "sievehook", "denylist")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".config", "shield", "denylist")
+	return filepath.Join(home, ".config", "sievehook", "denylist")
 }
 
 // Load reads and parses the deny-list file. A missing file is not an error: it
@@ -132,9 +132,9 @@ func (c *Config) MatchText(s string) bool {
 	return c != nil && c.Patterns != nil && c.Patterns.MatchString(s)
 }
 
-// Template is the starter file written by `shield denylist init`. It contains no
+// Template is the starter file written by `sievehook denylist init`. It contains no
 // real terms.
-const Template = `# Deny-list for shield. Keep this file private; it must not live in a repository.
+const Template = `# Deny-list for sievehook. Keep this file private; it must not live in a repository.
 #
 # remote: and path: lines say where the guard applies. Without at least one of
 # them it does nothing, so repositories where these terms are normal are safe.

@@ -1,4 +1,4 @@
-module github.com/chinmaymjog/shield-go
+module github.com/chinmaymjog/sievehook
 
 go 1.27
 

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// shimEnv builds a repo whose own hooks record their calls, plus a fake `shield`
+// shimEnv builds a repo whose own hooks record their calls, plus a fake `sievehook`
 // on PATH that logs its arguments and exits with $FAKE_DENY_RC for denylist
 // commands (0 for everything else).
 type shimEnv struct {
@@ -23,7 +23,7 @@ func newShimEnv(t *testing.T) *shimEnv {
 	t.Helper()
 	e := &shimEnv{t: t, repo: t.TempDir(), bin: t.TempDir()}
 	e.log = filepath.Join(e.bin, "calls.log")
-	e.stdin = filepath.Join(e.bin, "shield.stdin")
+	e.stdin = filepath.Join(e.bin, "sievehook.stdin")
 	run := func(dir string, args ...string) {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = dir
@@ -33,10 +33,10 @@ func newShimEnv(t *testing.T) *shimEnv {
 	}
 	run(e.repo, "init", "-q")
 	fake := "#!/bin/sh\n" +
-		"echo \"shield $*\" >> \"" + e.log + "\"\n" +
+		"echo \"sievehook $*\" >> \"" + e.log + "\"\n" +
 		"if [ \"$1\" = denylist ]; then cat > \"" + e.stdin + "\"; exit ${FAKE_DENY_RC:-0}; fi\n" +
 		"exit 0\n"
-	if err := os.WriteFile(filepath.Join(e.bin, "shield"), []byte(fake), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(e.bin, "sievehook"), []byte(fake), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return e
@@ -70,7 +70,7 @@ func (e *shimEnv) run(script string, stdin string, env ...string) (int, string) 
 
 func TestDenylistShimsAreValidShell(t *testing.T) {
 	for _, name := range []string{"commit-msg", "pre-push"} {
-		script := denylistForwardScript(name, "/weird 'path/with spaces/shield")
+		script := denylistForwardScript(name, "/weird 'path/with spaces/sievehook")
 		cmd := exec.Command("sh", "-n", "/dev/stdin")
 		cmd.Stdin = strings.NewReader(script)
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -86,15 +86,15 @@ func TestCommitMsgShimBlocksOnlyOnExit1(t *testing.T) {
 
 	rc, log := e.run(script, "", "FAKE_DENY_RC=1")
 	if rc != 1 || strings.Contains(log, "repo-hook") {
-		t.Errorf("exit 1 from shield must block before the repo hook: rc=%d\n%s", rc, log)
+		t.Errorf("exit 1 from sievehook must block before the repo hook: rc=%d\n%s", rc, log)
 	}
-	// An older shield without the subcommand exits 2; that must not block.
+	// An older sievehook without the subcommand exits 2; that must not block.
 	rc, log = e.run(script, "", "FAKE_DENY_RC=2")
 	if rc != 0 || !strings.Contains(log, "repo-hook commit-msg arg1 arg2") {
 		t.Errorf("exit 2 must be ignored and forwarded: rc=%d\n%s", rc, log)
 	}
 	rc, log = e.run(script, "", "FAKE_DENY_RC=0", "REPO_HOOK_RC=3")
-	if rc != 3 || !strings.Contains(log, "shield denylist hook commit-msg arg1 arg2") {
+	if rc != 3 || !strings.Contains(log, "sievehook denylist hook commit-msg arg1 arg2") {
 		t.Errorf("the repo hook's exit code must propagate: rc=%d\n%s", rc, log)
 	}
 }
@@ -131,7 +131,7 @@ func TestPreCommitScriptRunsDenylistFirstAndBlocksOnExit1(t *testing.T) {
 		t.Errorf("deny-list block must stop before the scan: rc=%d\n%s", rc, log)
 	}
 	rc, log = e.run(script, "", "FAKE_DENY_RC=2")
-	if rc != 0 || !strings.Contains(log, "shield hook-run") {
+	if rc != 0 || !strings.Contains(log, "sievehook hook-run") {
 		t.Errorf("an unsupported deny-list command must not block: rc=%d\n%s", rc, log)
 	}
 	if i, j := strings.Index(log, "denylist hook pre-commit"), strings.Index(log, "hook-run"); i < 0 || j < 0 || i > j {

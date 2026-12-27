@@ -7,7 +7,7 @@ import (
 )
 
 func TestHooksPathAction(t *testing.T) {
-	const ours = "/home/dev/.sourceguard-shield/hooks"
+	const ours = "/home/dev/.sievehook/hooks"
 
 	cases := []struct {
 		name      string
@@ -32,9 +32,9 @@ func TestHooksPathAction(t *testing.T) {
 	}
 }
 
-func TestRemoveShieldHomeKeepsUnrelatedFiles(t *testing.T) {
+func TestRemoveSievehookHomeKeepsUnrelatedFiles(t *testing.T) {
 	home := t.TempDir()
-	for _, d := range shieldChildren {
+	for _, d := range sievehookChildren {
 		if err := os.MkdirAll(filepath.Join(home, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -47,10 +47,10 @@ func TestRemoveShieldHomeKeepsUnrelatedFiles(t *testing.T) {
 	os.WriteFile(keep, []byte("data"), 0o644)
 	os.MkdirAll(keepDir, 0o755)
 
-	if err := removeShieldHome(home); err != nil {
+	if err := removeSievehookHome(home); err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range shieldChildren {
+	for _, d := range sievehookChildren {
 		if _, err := os.Stat(filepath.Join(home, d)); !os.IsNotExist(err) {
 			t.Errorf("%s should be removed", d)
 		}
@@ -62,10 +62,10 @@ func TestRemoveShieldHomeKeepsUnrelatedFiles(t *testing.T) {
 	}
 }
 
-func TestRemoveShieldHomeRemovesEmptyDir(t *testing.T) {
-	home := filepath.Join(t.TempDir(), "shield")
+func TestRemoveSievehookHomeRemovesEmptyDir(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "sievehook")
 	os.MkdirAll(filepath.Join(home, "bin"), 0o755)
-	if err := removeShieldHome(home); err != nil {
+	if err := removeSievehookHome(home); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(home); !os.IsNotExist(err) {
@@ -108,7 +108,7 @@ func TestCheckSafeHome(t *testing.T) {
 func TestRunUninstallRefusesUserHome(t *testing.T) {
 	fakeHome := t.TempDir()
 	t.Setenv("HOME", fakeHome)
-	t.Setenv("SOURCEGUARD_SHIELD_HOME", fakeHome)
+	t.Setenv("SIEVEHOOK_HOME", fakeHome)
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
 	keep := filepath.Join(fakeHome, "keep.txt")
 	os.WriteFile(keep, []byte("x"), 0o644)

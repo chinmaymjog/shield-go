@@ -35,7 +35,7 @@ func verifiedDownload(spec Spec, assetOS, assetArch, destPath string) error {
 		return fmt.Errorf("%s: no pinned checksums digest — refusing to install unverified", spec.Name)
 	}
 
-	tmp, err := os.MkdirTemp("", "shield-download-*")
+	tmp, err := os.MkdirTemp("", "sievehook-download-*")
 	if err != nil {
 		return err
 	}

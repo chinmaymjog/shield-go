@@ -1,7 +1,7 @@
 // Package conflicts detects repos where a local core.hooksPath (most
 // commonly set by Husky or another JS-based hook manager) silently
-// overrides SourceGuard Shield's global hook. Git's config precedence is
-// local > global, so any such repo never runs the shield hook at all — with
+// overrides sievehook's global hook. Git's config precedence is
+// local > global, so any such repo never runs the sievehook hook at all — with
 // no error, no warning, nothing in the commit output to indicate it.
 package conflicts
 
@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/chinmaymjog/shield-go/internal/engines"
+	"github.com/chinmaymjog/sievehook/internal/engines"
 )
 
-// HooksDir returns the directory shield's global core.hooksPath points at.
+// HooksDir returns the directory sievehook's global core.hooksPath points at.
 func HooksDir() (string, error) {
 	home, err := engines.Home()
 	if err != nil {
@@ -25,7 +25,7 @@ func HooksDir() (string, error) {
 // ScanRoots decides which directories to walk. explicitRoot, if non-empty,
 // is used verbatim. Otherwise the default is intentionally narrow (common
 // developer roots) for speed on large home directories; set
-// SG_SHIELD_DEEP_CONFLICT_SCAN=true to force a full-home walk instead.
+// SIEVEHOOK_DEEP_CONFLICT_SCAN=true to force a full-home walk instead.
 func ScanRoots(explicitRoot string) []string {
 	if explicitRoot != "" {
 		return []string{explicitRoot}
@@ -54,7 +54,7 @@ func ScanRoots(explicitRoot string) []string {
 }
 
 func deepScanEnabled() bool {
-	switch strings.ToLower(os.Getenv("SG_SHIELD_DEEP_CONFLICT_SCAN")) {
+	switch strings.ToLower(os.Getenv("SIEVEHOOK_DEEP_CONFLICT_SCAN")) {
 	case "1", "true", "yes", "y", "on":
 		return true
 	}

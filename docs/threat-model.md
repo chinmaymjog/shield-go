@@ -1,6 +1,6 @@
 # Threat model
 
-shield installs a git hook on every repository on a developer's machine and
+sievehook installs a git hook on every repository on a developer's machine and
 downloads and executes third-party binaries on each commit. This document
 states what it is trying to protect, who it is defending against, what it
 relies on, and what it does not cover. It describes the code as of the commit
@@ -8,9 +8,9 @@ that introduced it; where a control is new or unproven, that is said.
 
 Report a vulnerability through [SECURITY.md](../SECURITY.md), not a public issue.
 
-## What shield is for
+## What sievehook is for
 
-shield is a **seatbelt against accidents**, not a defence against a determined
+sievehook is a **seatbelt against accidents**, not a defence against a determined
 insider. Its main job is stopping a developer from committing a credential they
 did not mean to commit. Everything in the second half of this document is about
 keeping the tool itself from becoming a way to attack the machine it runs on.
@@ -19,12 +19,12 @@ keeping the tool itself from becoming a way to attack the machine it runs on.
 
 | Asset | Why it matters |
 | --- | --- |
-| Secrets in staged changes | The thing shield exists to keep out of git history. |
-| The developer machine | A global hook runs on every commit in every repo, and it executes downloaded binaries, so shield is code execution on every `git commit`. |
-| The engine cache (`~/.sourceguard-shield/bin`) | Whatever is in it gets executed. |
-| The hook scripts (`~/.sourceguard-shield/hooks`) | Git executes them directly. |
-| Deny-list terms (`~/.config/shield/denylist`) | Internal project and customer names; leaking them defeats the point. |
-| Release integrity | Users install shield and trust it to be what the maintainer built. |
+| Secrets in staged changes | The thing sievehook exists to keep out of git history. |
+| The developer machine | A global hook runs on every commit in every repo, and it executes downloaded binaries, so sievehook is code execution on every `git commit`. |
+| The engine cache (`~/.sievehook/bin`) | Whatever is in it gets executed. |
+| The hook scripts (`~/.sievehook/hooks`) | Git executes them directly. |
+| Deny-list terms (`~/.config/sievehook/denylist`) | Internal project and customer names; leaking them defeats the point. |
+| Release integrity | Users install sievehook and trust it to be what the maintainer built. |
 
 ## Actors
 
@@ -34,7 +34,7 @@ keeping the tool itself from becoming a way to attack the machine it runs on.
 | **Malicious or compromised repository** | Controls files in a repo the developer clones: `.gitleaksignore`, repo hooks, hook-manager config. Cannot run code until the developer runs git there. |
 | **Network attacker** | Can block or alter requests to GitHub while an engine is being downloaded. |
 | **Compromised upstream release** | gitleaks or trufflehog (or their GitHub release) ships a malicious binary or checksums file. |
-| **Compromised shield release** | Someone alters a shield release or the Homebrew tap. |
+| **Compromised sievehook release** | Someone alters a sievehook release or the Homebrew tap. |
 | **Other local user** | A different account on the same machine, with write access to loosely-protected directories. |
 | **Same-user process** | Any process running as the developer, including a malicious dependency. |
 
@@ -43,18 +43,18 @@ hook (see [Non-goals](#non-goals-and-known-gaps)).
 
 ## Trust boundaries and assumptions
 
-shield trusts:
+sievehook trusts:
 
 - **GitHub's TLS endpoint** to serve release assets, but never to *authenticate*
   them. Authenticity comes from the pins below.
-- **Homebrew** and the maintainer's tap to deliver the shield binary itself.
+- **Homebrew** and the maintainer's tap to deliver the sievehook binary itself.
 - **The developer's own user account.** A process running as the developer can
-  already read their secrets and edit their git config; shield does not try to
+  already read their secrets and edit their git config; sievehook does not try to
   defend against it.
 - **The embedded gitleaks ruleset.** It ships inside the binary and is passed
   with `--config`, so a repository cannot substitute its own rules.
 
-shield does not trust:
+sievehook does not trust:
 
 - Anything fetched from the network until it matches a pinned digest.
 - Anything in the engine cache that is not a regular file owned by the current
@@ -70,11 +70,11 @@ shield does not trust:
   `--only-verified`. Either failing blocks the commit. gitleaks runs with
   `--redact` so findings do not print the secret.
 - **Scan isolation:** gitleaks always loads `.gitleaksignore` from the directory
-  it scans, and finds nothing in a coloured diff. So shield runs it from an empty
+  it scans, and finds nothing in a coloured diff. So sievehook runs it from an empty
   directory holding only the committed ignore file, with colour off and repo
   `.gitattributes` ignored. Releases up to v0.3.0 do none of this.
 - **Residual:** detection is shape- and verification-based. See the README's
-  [What shield catches](../README.md#what-shield-catches-and-what-it-wont).
+  [What sievehook catches](../README.md#what-sievehook-catches-and-what-it-wont).
 
 ### A network attacker substitutes an engine binary
 
@@ -84,7 +84,7 @@ shield does not trust:
   checked against the (now authenticated) `checksums.txt`.
 - **Why it is built this way:** an implementation that falls back to "trust it"
   when `checksums.txt` cannot be fetched lets an attacker who can block that one
-  request install anything. shield never falls back.
+  request install anything. sievehook never falls back.
 
 ### A malicious archive abuses extraction
 
@@ -101,8 +101,8 @@ shield does not trust:
   by someone else are refused. A cached binary that is not a regular file owned
   by the user, or is group/world-writable, is deleted and re-fetched through the
   verified download rather than executed. This also covers
-  `SOURCEGUARD_SHIELD_HOME` pointing at a directory owned by someone else. (#38)
-- **Hooks directory:** `shield install` applies the same rules to the state
+  `SIEVEHOOK_HOME` pointing at a directory owned by someone else. (#38)
+- **Hooks directory:** `sievehook install` applies the same rules to the state
   directory and the hooks directory (0700, owned by the user, foreign-owned
   directories refused) and installs each hook script 0700 via a temp file and
   rename, so a re-install replaces a loose or symlinked hook instead of writing
@@ -111,7 +111,7 @@ shield does not trust:
   binary is not re-hashed against a stored digest, because an attacker who can
   write the binary can write the digest.
 
-### A shield release is tampered with
+### A sievehook release is tampered with
 
 - **Mitigation:** releases are signed keylessly with cosign, carry a per-archive
   SBOM and a GitHub build-provenance attestation, so users can check a download
@@ -158,26 +158,26 @@ all stop the hook from running with no error:
 - `git commit --no-verify`.
 - A `git -c core.hooksPath=...` override or `GIT_CONFIG_*` environment.
 
-**Mitigation:** `shield install` and `shield check-conflicts` walk common
+**Mitigation:** `sievehook install` and `sievehook check-conflicts` walk common
 developer roots (`~/repos`, `~/src`, `~/work`, `~/workspace`, or the whole home
-directory with `SG_SHIELD_DEEP_CONFLICT_SCAN=true`) and report repos whose local
-`core.hooksPath` overrides shield's. The check is informational and only runs
+directory with `SIEVEHOOK_DEEP_CONFLICT_SCAN=true`) and report repos whose local
+`core.hooksPath` overrides sievehook's. The check is informational and only runs
 when invoked, so a repo that adds an override later is not noticed until it is
 run again. This cannot be closed from inside the hook, which never runs in such a
 repo; the README shows how to run the check daily. `--no-verify` is not defended
 against (see below).
 
-Because a global hooks path disables each repo's own `.git/hooks`, shield also
+Because a global hooks path disables each repo's own `.git/hooks`, sievehook also
 installs shims that forward every standard hook to the repo's own copy. This
 keeps repo hooks working but means a malicious repo's hook runs exactly as it
-would without shield.
+would without sievehook.
 
 ### The deny-list leaks the terms it protects
 
 - **Mitigation:** matches are reported as `file:line` or a commit hash, never as
   text, so terms do not land in terminal scrollback, CI logs or screenshots. A
   matching path is shown as `[path hidden]`. Parse errors never repeat a pattern.
-  The file lives outside every repository (`shield denylist init` creates it with
+  The file lives outside every repository (`sievehook denylist init` creates it with
   mode 600) and only applies to repositories matching a configured `remote:` or
   `path:` scope.
 - **Residual:** lock files and SVGs are skipped to avoid hash noise, so a term in
@@ -189,21 +189,21 @@ These are deliberate limits or open weaknesses, listed so no one assumes
 coverage that is not there.
 
 - **`git commit --no-verify` and hook overrides.** A developer who wants to
-  bypass the hook can. shield catches accidents, not intent. Server-side or CI
+  bypass the hook can. sievehook catches accidents, not intent. Server-side or CI
   scanning is the control for that.
 - **A committed `.gitleaksignore` is trusted.** Only the version at `HEAD` is
   honoured, so an entry cannot suppress a finding in the commit that adds it, and
-  shield warns when the working-tree copy differs. But a repository that ships a
+  sievehook warns when the working-tree copy differs. But a repository that ships a
   `.gitleaksignore` in its history can still suppress findings in later commits
-  without the developer having reviewed it, and shield does not report when an
+  without the developer having reviewed it, and sievehook does not report when an
   entry actually suppressed something. (#46)
 - **Inline `gitleaks:allow` comments are honoured**, including in the commit
   that adds the secret. Review is the control.
 - **Overrides added after install** are not noticed until
-  `shield check-conflicts` runs again (see above). (#48)
+  `sievehook check-conflicts` runs again (see above). (#48)
 - **git older than 2.41** still applies `.gitattributes`, so a file marked
   `-diff` is not scanned by gitleaks.
-- **A previous global `core.hooksPath` is replaced** by `shield install`, which
+- **A previous global `core.hooksPath` is replaced** by `sievehook install`, which
   warns but does not chain to it or restore it.
 - **History.** Only what is staged in this commit is scanned. Secrets already in
   history, or in unstaged files, are out of scope.
@@ -222,10 +222,10 @@ coverage that is not there.
   removed when the hook exits. A hook killed mid-run can leave it behind.
 - **Same-user compromise.** A malicious dependency or script running as the
   developer can edit the cache, the hook scripts, the global git config and the
-  deny-list. shield does not defend against it.
-- **`$PATH` lookup.** The hook script finds `shield` on `$PATH` first, then a few
+  deny-list. sievehook does not defend against it.
+- **`$PATH` lookup.** The hook script finds `sievehook` on `$PATH` first, then a few
   well-known install locations. An attacker who controls `$PATH` can run a
-  different `shield`.
+  different `sievehook`.
 - **trufflehog output.** Whether trufflehog prints the raw matched credential to
   the terminal when it reports a finding has not been checked here. If it does,
   that is a leak into scrollback that gitleaks's `--redact` avoids.
