@@ -1,14 +1,14 @@
-// Package engines manages the gitleaks and trufflehog binaries shield shells
+// Package engines manages the gitleaks and trufflehog binaries sievehook shells
 // out to: which versions are trusted, how they're downloaded, and how their
 // checksums are verified before anything is executed.
 package engines
 
 // Spec pins one scan engine's exact trusted release: the version this build
-// of shield trusts, and the sha256 of that release's checksums.txt — the
+// of sievehook trusts, and the sha256 of that release's checksums.txt — the
 // trust anchor that authenticates every per-asset digest inside
 // checksums.txt (see verifiedDownload). Bumping a version means bumping this
-// file and cutting a new shield release; there's no separate versions.yaml
-// to edit out of band, because the shield binary's own version *is* the pin.
+// file and cutting a new sievehook release; there's no separate versions.yaml
+// to edit out of band, because the sievehook binary's own version *is* the pin.
 type Spec struct {
 	Repo            string // GitHub "owner/repo"
 	Name            string // tool name; used in asset/checksums filenames and as the extracted binary's name

@@ -1,4 +1,4 @@
-# shield-go
+# sievehook
 
 Local git pre-commit secret scanning (gitleaks + trufflehog), installed once per machine. Go 1.23.
 

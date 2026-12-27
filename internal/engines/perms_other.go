@@ -4,7 +4,7 @@ package engines
 
 import "os"
 
-// shield only ships for macOS and Linux; these keep the package compiling
+// sievehook only ships for macOS and Linux; these keep the package compiling
 // elsewhere without pretending to enforce Unix ownership rules.
 
 func ownedBy(os.FileInfo, int) bool { return true }

@@ -1,15 +1,15 @@
 version: 2
 
-project_name: shield
+project_name: sievehook
 
 before:
   hooks:
     - go mod tidy
 
 builds:
-  - id: shield
-    main: ./cmd/shield
-    binary: shield
+  - id: sievehook
+    main: ./cmd/sievehook
+    binary: sievehook
     env:
       - CGO_ENABLED=0
     goos:
@@ -20,12 +20,12 @@ builds:
       - arm64
     ldflags:
       - -s -w
-      - -X github.com/chinmaymjog/shield-go/internal/version.Version={{ .Version }}
-      - -X github.com/chinmaymjog/shield-go/internal/version.Commit={{ .Commit }}
-      - -X github.com/chinmaymjog/shield-go/internal/version.Date={{ .Date }}
+      - -X github.com/chinmaymjog/sievehook/internal/version.Version={{ .Version }}
+      - -X github.com/chinmaymjog/sievehook/internal/version.Commit={{ .Commit }}
+      - -X github.com/chinmaymjog/sievehook/internal/version.Date={{ .Date }}
 
 archives:
-  - id: shield-archive
+  - id: sievehook-archive
     formats: [tar.gz]
     name_template: >-
       {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
@@ -53,31 +53,31 @@ signs:
 release:
   github:
     owner: chinmaymjog
-    name: shield-go
+    name: sievehook
 
 # GITHUB_TOKEN (repo scope, default in Actions or a PAT locally) creates the
-# release above. HOMEBREW_TAP_TOKEN (repo scope PAT on homebrew-shield)
+# release above. HOMEBREW_TAP_TOKEN (repo scope PAT on homebrew-tap)
 # authenticates the push below.
 brews:
-  - name: shield
+  - name: sievehook
     repository:
       owner: chinmaymjog
-      name: homebrew-shield
+      name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
       branch: main
     directory: Formula
-    homepage: "https://github.com/chinmaymjog/shield-go"
+    homepage: "https://github.com/chinmaymjog/sievehook"
     description: "Local git pre-commit secret scanning (gitleaks + trufflehog), installed once per machine."
     license: "MIT"
     commit_author:
       name: goreleaser-bot
       email: goreleaser-bot@users.noreply.github.com
-    commit_msg_template: "brew: update shield to {{ .Tag }}"
+    commit_msg_template: "brew: update sievehook to {{ .Tag }}"
     test: |
-      system "#{bin}/shield", "version"
+      system "#{bin}/sievehook", "version"
     install: |
-      bin.install "shield"
-    # Deliberately NOT a post_install hook: `shield install` sets git's
+      bin.install "sievehook"
+    # Deliberately NOT a post_install hook: `sievehook install` sets git's
     # GLOBAL core.hooksPath, which affects every repo on the machine, not
     # just files under this formula's Cellar prefix. Homebrew has no
     # matching post_uninstall hook for Formulas, so a silent post_install
@@ -87,6 +87,6 @@ brews:
     # at the explicit command keeps this an opt-in, auditable step for a
     # security tool while still being hard to miss.
     caveats: |
-      Run `shield install` to activate the pre-commit hook (sets git's
+      Run `sievehook install` to activate the pre-commit hook (sets git's
       global core.hooksPath — covers every repo on this machine).
-      Run `shield uninstall` before `brew uninstall` to reverse it.
+      Run `sievehook uninstall` before `brew uninstall` to reverse it.

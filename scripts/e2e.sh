@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# End-to-end test: install shield as the global git hook in an isolated HOME,
+# End-to-end test: install sievehook as the global git hook in an isolated HOME,
 # then check with real commits and the real engines what passes and what is
-# blocked. Touches nothing outside the temp directory. Needs network: shield
+# blocked. Touches nothing outside the temp directory. Needs network: sievehook
 # downloads gitleaks/trufflehog on first use.
 #
-#   E2E_INSTALLED=1  test the `shield` already on PATH instead of building
+#   E2E_INSTALLED=1  test the `sievehook` already on PATH instead of building
 #   E2E_PUBLISHED=1  skip checks for fixes that may not be released yet
 set -euo pipefail
 
@@ -16,23 +16,23 @@ mkdir -p "$work/bin"
 # Build first, with the real HOME, so Go's module/toolchain cache is reused.
 if [ -z "${E2E_INSTALLED:-}" ]; then
   echo "==> build"
-  (cd "$root" && go build -o "$work/bin/shield" ./cmd/shield)
+  (cd "$root" && go build -o "$work/bin/sievehook" ./cmd/sievehook)
   export PATH="$work/bin:$PATH"
 fi
-command -v shield && shield version
+command -v sievehook && sievehook version
 unset XDG_CONFIG_HOME # would otherwise point outside the isolated HOME
 
 export HOME="$work/home"
-export SOURCEGUARD_SHIELD_HOME="$work/home/.sourceguard-shield"
+export SIEVEHOOK_HOME="$work/home/.sievehook"
 export GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=e2e GIT_AUTHOR_EMAIL=e2e@example.invalid
 export GIT_COMMITTER_NAME=e2e GIT_COMMITTER_EMAIL=e2e@example.invalid
 mkdir -p "$HOME"
 
-echo "==> shield install"
-shield install
-test "$(git config --global core.hooksPath)" = "$SOURCEGUARD_SHIELD_HOME/hooks" \
-  || { echo "FAIL: core.hooksPath not set to shield's hooks dir"; exit 1; }
+echo "==> sievehook install"
+sievehook install
+test "$(git config --global core.hooksPath)" = "$SIEVEHOOK_HOME/hooks" \
+  || { echo "FAIL: core.hooksPath not set to sievehook's hooks dir"; exit 1; }
 
 repo="$work/repo"
 git init -q "$repo"
@@ -85,14 +85,14 @@ fi
 echo "==> deny-list guard: blocks in scope, leaves other repos alone, never prints the term"
 fake="zzforbidden$(openssl rand -hex 3)"
 # Explicit path: CI runners set XDG_CONFIG_HOME, which would otherwise win.
-export SHIELD_DENYLIST_FILE="$HOME/.config/shield/denylist"
-mkdir -p "$(dirname "$SHIELD_DENYLIST_FILE")"
-cat > "$SHIELD_DENYLIST_FILE" <<DENY
+export SIEVEHOOK_DENYLIST_FILE="$HOME/.config/sievehook/denylist"
+mkdir -p "$(dirname "$SIEVEHOOK_DENYLIST_FILE")"
+cat > "$SIEVEHOOK_DENYLIST_FILE" <<DENY
 path: $work/dl
 $fake
 DENY
-chmod 600 "$SHIELD_DENYLIST_FILE"
-status_out="$(shield denylist status)"
+chmod 600 "$SIEVEHOOK_DENYLIST_FILE"
+status_out="$(sievehook denylist status)"
 grep -q "patterns:  1" <<< "$status_out" || { echo "FAIL: denylist status"; echo "$status_out"; exit 1; }
 
 git init -q -b main "$work/dl"
@@ -138,8 +138,8 @@ git add e.txt
 git commit -q -m "out of scope"
 cd "$repo"
 
-echo "==> shield uninstall"
-shield uninstall
+echo "==> sievehook uninstall"
+sievehook uninstall
 if git config --global core.hooksPath >/dev/null 2>&1; then
   echo "FAIL: core.hooksPath still set after uninstall"; exit 1
 fi

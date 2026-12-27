@@ -7,29 +7,29 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/chinmaymjog/shield-go/internal/conflicts"
-	"github.com/chinmaymjog/shield-go/internal/engines"
+	"github.com/chinmaymjog/sievehook/internal/conflicts"
+	"github.com/chinmaymjog/sievehook/internal/engines"
 )
 
-// wellKnownShieldLocations are absolute paths checked, in order, by the
-// generated hook script when "shield" isn't resolvable via $PATH — GUI git
+// wellKnownSievehookLocations are absolute paths checked, in order, by the
+// generated hook script when "sievehook" isn't resolvable via $PATH — GUI git
 // clients (Tower, SourceTree, VS Code, Finder-launched apps) commonly run
 // hooks with a minimal PATH that excludes Homebrew's bin dir.
-var wellKnownShieldLocations = []string{
-	"/opt/homebrew/bin/shield",              // Homebrew, Apple Silicon
-	"/usr/local/bin/shield",                 // Homebrew, Intel mac / generic
-	"/home/linuxbrew/.linuxbrew/bin/shield", // Linuxbrew
+var wellKnownSievehookLocations = []string{
+	"/opt/homebrew/bin/sievehook",              // Homebrew, Apple Silicon
+	"/usr/local/bin/sievehook",                 // Homebrew, Intel mac / generic
+	"/home/linuxbrew/.linuxbrew/bin/sievehook", // Linuxbrew
 }
 
-// runInstall wires shield into git as a global pre-commit hook: writes a
-// hook script under shield's hooks dir and points git's global
+// runInstall wires sievehook into git as a global pre-commit hook: writes a
+// hook script under sievehook's hooks dir and points git's global
 // core.hooksPath at it. Every repo on the machine — current and future
 // clones — is covered from then on; there's nothing to change per-repo.
-// Safe to re-run any time (e.g. after upgrading shield).
+// Safe to re-run any time (e.g. after upgrading sievehook).
 func runInstall(args []string) int {
 	hooksDir, err := conflicts.HooksDir()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield:", err)
+		fmt.Fprintln(os.Stderr, "sievehook:", err)
 		return 1
 	}
 	// Git executes everything in this directory on every commit in every repo,
@@ -37,19 +37,19 @@ func runInstall(args []string) int {
 	// above it, private to the current user.
 	home, err := engines.Home()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield:", err)
+		fmt.Fprintln(os.Stderr, "sievehook:", err)
 		return 1
 	}
 	for _, dir := range []string{home, hooksDir} {
 		if err := engines.SecureDir(dir); err != nil {
-			fmt.Fprintln(os.Stderr, "shield: could not secure", dir, ":", err)
+			fmt.Fprintln(os.Stderr, "sievehook: could not secure", dir, ":", err)
 			return 1
 		}
 	}
 
 	hookPath := filepath.Join(hooksDir, "pre-commit")
 	if err := writeHook(hookPath, hookScript(selfPathHint())); err != nil {
-		fmt.Fprintln(os.Stderr, "shield: could not write", hookPath, ":", err)
+		fmt.Fprintln(os.Stderr, "sievehook: could not write", hookPath, ":", err)
 		return 1
 	}
 
@@ -60,21 +60,21 @@ func runInstall(args []string) int {
 			shim = denylistForwardScript(name, selfPathHint())
 		}
 		if err := writeHook(shimPath, shim); err != nil {
-			fmt.Fprintln(os.Stderr, "shield: could not write", shimPath, ":", err)
+			fmt.Fprintln(os.Stderr, "sievehook: could not write", shimPath, ":", err)
 			return 1
 		}
 	}
 
 	previous, _ := currentGlobalHooksPath()
 	if err := exec.Command("git", "config", "--global", "core.hooksPath", hooksDir).Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "shield: could not set git core.hooksPath:", err)
+		fmt.Fprintln(os.Stderr, "sievehook: could not set git core.hooksPath:", err)
 		return 1
 	}
 
 	if warning := replacedHooksPathWarning(previous, hooksDir); warning != "" {
 		fmt.Fprintln(os.Stderr, warning)
 	}
-	fmt.Println("✅ SourceGuard Shield installed.")
+	fmt.Println("✅ sievehook installed.")
 	fmt.Println("   core.hooksPath =", hooksDir)
 	fmt.Println("   Every repo on this machine is now protected — no per-repo setup needed.")
 	fmt.Println()
@@ -88,18 +88,18 @@ func runInstall(args []string) int {
 }
 
 // replacedHooksPathWarning tells the user that install overwrote a global
-// core.hooksPath of their own, which `shield uninstall` will not restore.
+// core.hooksPath of their own, which `sievehook uninstall` will not restore.
 func replacedHooksPathWarning(previous, ours string) string {
 	if previous == "" || previous == ours {
 		return ""
 	}
-	return fmt.Sprintf("⚠️  Global core.hooksPath was %q; it now points at shield, so hooks there no longer run.\n"+
-		"   `shield uninstall` does not restore it. To go back: git config --global core.hooksPath %s",
+	return fmt.Sprintf("⚠️  Global core.hooksPath was %q; it now points at sievehook, so hooks there no longer run.\n"+
+		"   `sievehook uninstall` does not restore it. To go back: git config --global core.hooksPath %s",
 		previous, shq(previous))
 }
 
 // hookScript is the pre-commit script installed at <hooksDir>/pre-commit.
-// It's a plain, readable POSIX script (not a symlink to the shield binary,
+// It's a plain, readable POSIX script (not a symlink to the sievehook binary,
 // and not a path baked in via a symlink-resolved os.Executable()) so a
 // developer can `cat` it to see exactly what runs, and so it keeps working
 // across a `brew upgrade` — resolving through Homebrew's symlink into a
@@ -109,45 +109,45 @@ func replacedHooksPathWarning(previous, ours string) string {
 // `go build` whose output directory isn't on PATH or in the list above).
 func hookScript(selfHint string) string {
 	return fmt.Sprintf(`#!/bin/sh
-# Installed by "shield install". Resolves the shield binary robustly:
+# Installed by "sievehook install". Resolves the sievehook binary robustly:
 # $PATH first (the common case for terminal-driven commits), then a short
 # list of well-known install locations for GUI git clients that run hooks
 # with a minimal PATH. Runs the deny-list check (a no-op unless configured),
 # then the scan, then chains to the repo's own pre-commit hook (core.hooksPath
 # would otherwise silently disable it).
 %s
-if [ -z "$SHIELD" ]; then
-  echo "shield: could not locate the shield binary (checked \$PATH and common install locations)." >&2
-  echo "shield: re-run 'shield install', or make sure shield is on \$PATH, then retry the commit." >&2
+if [ -z "$SIEVEHOOK" ]; then
+  echo "sievehook: could not locate the sievehook binary (checked \$PATH and common install locations)." >&2
+  echo "sievehook: re-run 'sievehook install', or make sure sievehook is on \$PATH, then retry the commit." >&2
   exit 1
 fi
-"$SHIELD" denylist hook pre-commit
+"$SIEVEHOOK" denylist hook pre-commit
 [ "$?" -eq 1 ] && exit 1
-"$SHIELD" hook-run "$@" || exit $?
+"$SIEVEHOOK" hook-run "$@" || exit $?
 repo_hook="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/pre-commit"
 if [ -f "$repo_hook" ] && [ -x "$repo_hook" ]; then
   exec "$repo_hook" "$@"
 fi
 exit 0
-`, shieldLookup(selfHint))
+`, sievehookLookup(selfHint))
 }
 
-// shieldLookup returns the shell snippet that sets $SHIELD to the shield binary
+// sievehookLookup returns the shell snippet that sets $SIEVEHOOK to the sievehook binary
 // (empty if it cannot be found): $PATH first, then well-known locations, then a
 // best-effort hint for non-Homebrew installs such as a local `go build`.
-func shieldLookup(selfHint string) string {
-	candidates := append(append([]string{}, wellKnownShieldLocations...), selfHint)
+func sievehookLookup(selfHint string) string {
+	candidates := append(append([]string{}, wellKnownSievehookLocations...), selfHint)
 
 	var fallback strings.Builder
 	for _, c := range candidates {
 		if c == "" {
 			continue
 		}
-		fmt.Fprintf(&fallback, "[ -z \"$SHIELD\" ] && [ -x %s ] && SHIELD=%s\n", shq(c), shq(c))
+		fmt.Fprintf(&fallback, "[ -z \"$SIEVEHOOK\" ] && [ -x %s ] && SIEVEHOOK=%s\n", shq(c), shq(c))
 	}
-	return fmt.Sprintf(`SHIELD=
-if command -v shield >/dev/null 2>&1; then
-  SHIELD=shield
+	return fmt.Sprintf(`SIEVEHOOK=
+if command -v sievehook >/dev/null 2>&1; then
+  SIEVEHOOK=sievehook
 else
 %s
 fi`, fallback.String())
@@ -155,20 +155,20 @@ fi`, fallback.String())
 
 // denylistForwardScript returns the shim for commit-msg and pre-push: it runs the
 // deny-list check, then forwards to the repo's own hook of the same name. Only an
-// exit code of 1 from shield blocks; a missing or older shield is ignored here
+// exit code of 1 from sievehook blocks; a missing or older sievehook is ignored here
 // (the pre-commit hook already reports a missing binary). pre-push reads stdin
 // twice (the check and the repo hook), so it is buffered in a temp file.
 func denylistForwardScript(name, selfHint string) string {
 	if name == "pre-push" {
 		return fmt.Sprintf(`#!/bin/sh
-# Installed by "shield install": checks outgoing commits against the deny-list,
+# Installed by "sievehook install": checks outgoing commits against the deny-list,
 # then forwards to the repo's own pre-push hook, which a global core.hooksPath
 # would otherwise silently disable.
 %s
 tmp="$(mktemp)"
 cat > "$tmp"
-if [ -n "$SHIELD" ]; then
-  "$SHIELD" denylist hook pre-push "$@" < "$tmp"
+if [ -n "$SIEVEHOOK" ]; then
+  "$SIEVEHOOK" denylist hook pre-push "$@" < "$tmp"
   if [ "$?" -eq 1 ]; then rm -f "$tmp"; exit 1; fi
 fi
 repo_hook="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/pre-push"
@@ -180,15 +180,15 @@ if [ -f "$repo_hook" ] && [ -x "$repo_hook" ]; then
 fi
 rm -f "$tmp"
 exit 0
-`, shieldLookup(selfHint))
+`, sievehookLookup(selfHint))
 	}
 	return fmt.Sprintf(`#!/bin/sh
-# Installed by "shield install": checks the commit message against the deny-list,
+# Installed by "sievehook install": checks the commit message against the deny-list,
 # then forwards to the repo's own %[2]s hook, which a global core.hooksPath would
 # otherwise silently disable.
 %[1]s
-if [ -n "$SHIELD" ]; then
-  "$SHIELD" denylist hook %[2]s "$@"
+if [ -n "$SIEVEHOOK" ]; then
+  "$SIEVEHOOK" denylist hook %[2]s "$@"
   [ "$?" -eq 1 ] && exit 1
 fi
 repo_hook="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/%[2]s"
@@ -196,11 +196,11 @@ if [ -f "$repo_hook" ] && [ -x "$repo_hook" ]; then
   exec "$repo_hook" "$@"
 fi
 exit 0
-`, shieldLookup(selfHint), name)
+`, sievehookLookup(selfHint), name)
 }
 
 // forwardedHooks are the standard git hooks (other than pre-commit, which
-// runs the scan) for which shield installs a thin shim. With a global
+// runs the scan) for which sievehook installs a thin shim. With a global
 // core.hooksPath git ignores <repo>/.git/hooks entirely, so each shim
 // forwards to the repo's own hook of the same name.
 var forwardedHooks = []string{
@@ -220,7 +220,7 @@ var forwardedHooks = []string{
 // the exit status intact.
 func forwardScript(name string) string {
 	return fmt.Sprintf(`#!/bin/sh
-# Installed by "shield install": forwards to the repo's own %[1]s hook,
+# Installed by "sievehook install": forwards to the repo's own %[1]s hook,
 # which a global core.hooksPath would otherwise silently disable.
 repo_hook="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/%[1]s"
 if [ -f "$repo_hook" ] && [ -x "$repo_hook" ]; then
@@ -235,7 +235,7 @@ func shq(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// selfPathHint returns the running shield binary's path as reported by
+// selfPathHint returns the running sievehook binary's path as reported by
 // os.Executable(), or "" if it can't be determined. Best-effort only — see
 // hookScript's doc comment for why this isn't symlink-resolved.
 func selfPathHint() string {

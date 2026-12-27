@@ -40,7 +40,7 @@ func runGitleaks(binPath, configPath, repoRoot string) (bool, error) {
 		return false, fmt.Errorf("git hash-object: %w", err)
 	}
 
-	source, err := os.MkdirTemp("", "sg-shield-gitleaks-src-*")
+	source, err := os.MkdirTemp("", "sg-sievehook-gitleaks-src-*")
 	if err != nil {
 		return false, err
 	}
@@ -114,10 +114,10 @@ func resolveIgnore(repoRoot, dir string) (warning string, err error) {
 		// no working-tree file; if one is committed and was deleted, nothing
 		// to warn about — the committed version is still what applies.
 	case !hasCommitted:
-		warning = fmt.Sprintf("shield: %s is not committed yet, so it is ignored for this commit. "+
+		warning = fmt.Sprintf("sievehook: %s is not committed yet, so it is ignored for this commit. "+
 			"Commit it on its own first; its entries apply from the next commit.", ignoreFileName)
 	case !bytes.Equal(working, committed):
-		warning = fmt.Sprintf("shield: %s differs from the committed version; only the committed version is honoured. "+
+		warning = fmt.Sprintf("sievehook: %s differs from the committed version; only the committed version is honoured. "+
 			"Commit your change to it on its own first.", ignoreFileName)
 	}
 	return warning, nil

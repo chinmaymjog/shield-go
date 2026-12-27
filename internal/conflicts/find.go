@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Conflict is a repo whose local core.hooksPath overrides shield's global
+// Conflict is a repo whose local core.hooksPath overrides sievehook's global
 // hook, so it never gets scanned.
 type Conflict struct {
 	Repo      string

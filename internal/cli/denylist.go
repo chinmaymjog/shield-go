@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/chinmaymjog/shield-go/internal/denylist"
+	"github.com/chinmaymjog/sievehook/internal/denylist"
 )
 
-// runDenylist handles `shield denylist ...`. Exit code 1 means "block"; 2 is a
+// runDenylist handles `sievehook denylist ...`. Exit code 1 means "block"; 2 is a
 // usage error. The generated hook shims treat only 1 as a block, so a hook
-// installed by a newer shield never blocks commits when run by an older binary.
+// installed by a newer sievehook never blocks commits when run by an older binary.
 func runDenylist(args []string) int {
 	if len(args) == 0 {
 		denylistUsage()
@@ -53,12 +53,12 @@ func runDenylist(args []string) int {
 }
 
 func denylistUsage() {
-	fmt.Fprint(os.Stderr, `Usage: shield denylist <command>
+	fmt.Fprint(os.Stderr, `Usage: sievehook denylist <command>
 
 Commands:
   init      create a starter deny-list file (mode 600) outside any repository
   status    show the effective config and whether it applies to this repo
   check     scan this repository's whole local history by hand
-  hook      run as a git hook (pre-commit, commit-msg, pre-push); used by 'shield install'
+  hook      run as a git hook (pre-commit, commit-msg, pre-push); used by 'sievehook install'
 `)
 }

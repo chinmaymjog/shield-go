@@ -59,7 +59,7 @@ func remoteURLs(root string) []string {
 func load() (*Config, int) {
 	c, err := Load(FilePath())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "❌ shield denylist:", err)
+		fmt.Fprintln(os.Stderr, "❌ sievehook denylist:", err)
 		return nil, 1
 	}
 	return c, 0
@@ -109,7 +109,7 @@ func PreCommit() int {
 	if rep.count() == 0 {
 		return 0
 	}
-	rep.print("❌ shield denylist: commit blocked.")
+	rep.print("❌ sievehook denylist: commit blocked.")
 	return 1
 }
 
@@ -136,7 +136,7 @@ func CommitMsg(file string) int {
 	if c.MatchText(strings.Join(msg, "\n")) {
 		rep := &report{w: os.Stderr}
 		rep.add("the commit message matches the deny-list")
-		rep.print("❌ shield denylist: commit blocked.")
+		rep.print("❌ sievehook denylist: commit blocked.")
 		return 1
 	}
 	return 0
@@ -216,7 +216,7 @@ func PrePush(remoteName, remoteURL string, in io.Reader) int {
 	if rep.count() == 0 {
 		return 0
 	}
-	rep.print(fmt.Sprintf("❌ shield denylist: push blocked (%d commit(s) checked).", len(commits)))
+	rep.print(fmt.Sprintf("❌ sievehook denylist: push blocked (%d commit(s) checked).", len(commits)))
 	fmt.Fprintln(os.Stderr, "   Rewrite the commits (git rebase / filter-repo) before pushing.")
 	return 1
 }
@@ -229,17 +229,17 @@ func Check() int {
 		return rc
 	}
 	if c == nil || c.Patterns == nil {
-		fmt.Fprintf(os.Stderr, "shield denylist: no patterns configured (%s)\n", FilePath())
+		fmt.Fprintf(os.Stderr, "sievehook denylist: no patterns configured (%s)\n", FilePath())
 		return 1
 	}
 	rp, ok := currentRepo()
 	if !ok {
-		fmt.Fprintln(os.Stderr, "shield denylist: not inside a git repository")
+		fmt.Fprintln(os.Stderr, "sievehook denylist: not inside a git repository")
 		return 1
 	}
 	out, err := gitOut(rp.root, "rev-list", "--branches", "--tags")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield denylist:", err)
+		fmt.Fprintln(os.Stderr, "sievehook denylist:", err)
 		return 1
 	}
 	commits := strings.Fields(string(out))
@@ -248,10 +248,10 @@ func Check() int {
 		scanCommit(c, rp.root, s, rep)
 	}
 	if rep.count() == 0 {
-		fmt.Printf("✅ shield denylist: %d commit(s) on all branches and tags are clean.\n", len(commits))
+		fmt.Printf("✅ sievehook denylist: %d commit(s) on all branches and tags are clean.\n", len(commits))
 		return 0
 	}
-	rep.print(fmt.Sprintf("❌ shield denylist: %d finding(s) in %d commit(s).", rep.count(), len(commits)))
+	rep.print(fmt.Sprintf("❌ sievehook denylist: %d finding(s) in %d commit(s).", rep.count(), len(commits)))
 	return 1
 }
 
@@ -264,7 +264,7 @@ func Status() int {
 		return 1
 	}
 	if c == nil {
-		fmt.Printf("shield denylist: not configured. Run `shield denylist init` to create %s.\n", path)
+		fmt.Printf("sievehook denylist: not configured. Run `sievehook denylist init` to create %s.\n", path)
 		return 0
 	}
 	fmt.Printf("file:      %s\n", c.Path)
@@ -286,21 +286,21 @@ func Status() int {
 func Init() int {
 	path := FilePath()
 	if path == "" {
-		fmt.Fprintln(os.Stderr, "shield denylist: cannot determine the config path; set SHIELD_DENYLIST_FILE")
+		fmt.Fprintln(os.Stderr, "sievehook denylist: cannot determine the config path; set SIEVEHOOK_DENYLIST_FILE")
 		return 1
 	}
 	if _, err := os.Stat(path); err == nil {
-		fmt.Printf("shield denylist: %s already exists; not touching it.\n", path)
+		fmt.Printf("sievehook denylist: %s already exists; not touching it.\n", path)
 		return 0
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		fmt.Fprintln(os.Stderr, "shield denylist:", err)
+		fmt.Fprintln(os.Stderr, "sievehook denylist:", err)
 		return 1
 	}
 	if err := os.WriteFile(path, []byte(Template), 0o600); err != nil {
-		fmt.Fprintln(os.Stderr, "shield denylist:", err)
+		fmt.Fprintln(os.Stderr, "sievehook denylist:", err)
 		return 1
 	}
-	fmt.Printf("Created %s (mode 600).\nAdd a remote:/path: scope line and your terms, then run `shield denylist status`.\n", path)
+	fmt.Printf("Created %s (mode 600).\nAdd a remote:/path: scope line and your terms, then run `sievehook denylist status`.\n", path)
 	return 0
 }

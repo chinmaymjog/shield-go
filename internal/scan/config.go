@@ -9,11 +9,11 @@ import (
 var gitleaksConfig []byte
 
 // writeConfig writes the embedded gitleaks ruleset to a temp file and
-// returns its path plus a cleanup func. The ruleset ships inside the shield
+// returns its path plus a cleanup func. The ruleset ships inside the sievehook
 // binary — like the engine version pins, changing it means shipping a new
-// shield release, not editing a file out of band.
+// sievehook release, not editing a file out of band.
 func writeConfig() (string, func(), error) {
-	f, err := os.CreateTemp("", "sg-shield-gitleaks-*.toml")
+	f, err := os.CreateTemp("", "sg-sievehook-gitleaks-*.toml")
 	if err != nil {
 		return "", nil, err
 	}

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve shield-go.
+Thanks for helping improve sievehook.
 
 ## Basics
 - Open an issue before large changes.

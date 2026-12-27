@@ -4,16 +4,16 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/chinmaymjog/shield-go/internal/engines"
+	"github.com/chinmaymjog/sievehook/internal/engines"
 )
 
 // Run performs the full staged-file secret scan — the logic behind
-// `shield hook-run`. Returns the process exit code git expects from a
+// `sievehook hook-run`. Returns the process exit code git expects from a
 // pre-commit hook: 0 for clean/skipped, 1 for blocked.
 func Run() int {
 	repoRoot, err := RepoRoot()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield:", err)
+		fmt.Fprintln(os.Stderr, "sievehook:", err)
 		return 1
 	}
 	if repoRoot == "" {
@@ -25,48 +25,48 @@ func Run() int {
 
 	gitleaksBin, err := engines.Ensure(engines.Gitleaks)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield: failed to prepare gitleaks:", err)
+		fmt.Fprintln(os.Stderr, "sievehook: failed to prepare gitleaks:", err)
 		return 1
 	}
 	trufflehogBin, err := engines.Ensure(engines.Trufflehog)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield: failed to prepare trufflehog:", err)
+		fmt.Fprintln(os.Stderr, "sievehook: failed to prepare trufflehog:", err)
 		return 1
 	}
 
 	changedFiles, err := ChangedFiles(repoRoot)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield:", err)
+		fmt.Fprintln(os.Stderr, "sievehook:", err)
 		return 1
 	}
 
 	// Only the files actually staged in THIS commit — not the whole tree.
-	// Old/pre-existing secrets elsewhere are SourceGuard Control Plane's
-	// job (continuous full-history scan), not this hook's.
+	// Old/pre-existing secrets elsewhere are a full-history scanner's
+	// job, not this hook's.
 	scanDir, cleanupScanDir, err := Snapshot(repoRoot, changedFiles)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield:", err)
+		fmt.Fprintln(os.Stderr, "sievehook:", err)
 		return 1
 	}
 	defer cleanupScanDir()
 
 	configPath, cleanupConfig, err := writeConfig()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield:", err)
+		fmt.Fprintln(os.Stderr, "sievehook:", err)
 		return 1
 	}
 	defer cleanupConfig()
 
-	fmt.Printf("🛡️  SourceGuard Shield: scanning %d staged file(s) (gitleaks + trufflehog)...\n", len(changedFiles))
+	fmt.Printf("🛡️  sievehook: scanning %d staged file(s) (gitleaks + trufflehog)...\n", len(changedFiles))
 
 	gitleaksOK, err := runGitleaks(gitleaksBin, configPath, repoRoot)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield: gitleaks:", err)
+		fmt.Fprintln(os.Stderr, "sievehook: gitleaks:", err)
 		gitleaksOK = false
 	}
 	trufflehogOK, err := runTrufflehog(trufflehogBin, scanDir)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "shield: trufflehog:", err)
+		fmt.Fprintln(os.Stderr, "sievehook: trufflehog:", err)
 		trufflehogOK = false
 	}
 
@@ -74,7 +74,7 @@ func Run() int {
 		return 0
 	}
 
-	fmt.Fprintln(os.Stderr, "❌ SourceGuard Shield: potential secret(s) detected. Commit blocked.")
+	fmt.Fprintln(os.Stderr, "❌ sievehook: potential secret(s) detected. Commit blocked.")
 	if !gitleaksOK {
 		fmt.Fprintln(os.Stderr, "   gitleaks: if a finding is a false positive, add its fingerprint to .gitleaksignore")
 		fmt.Fprintln(os.Stderr, "   and commit that file on its own first — only the committed version is honoured.")
