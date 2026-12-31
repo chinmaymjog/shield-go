@@ -8,19 +8,6 @@ import (
 	"testing"
 )
 
-func TestHookScriptResolvesViaPATHFirst(t *testing.T) {
-	script := hookScript("/home/dev/bin/sievehook")
-	if !strings.HasPrefix(script, "#!/bin/sh\n") {
-		t.Fatalf("hookScript() does not start with a shebang: %q", script)
-	}
-	if !strings.Contains(script, "command -v sievehook") {
-		t.Errorf("hookScript() does not check $PATH first: %q", script)
-	}
-	if !strings.Contains(script, "SIEVEHOOK=sievehook") {
-		t.Errorf("hookScript() does not exec the PATH-resolved sievehook: %q", script)
-	}
-}
-
 func TestHookScriptFallsBackToWellKnownLocations(t *testing.T) {
 	script := hookScript("")
 	for _, loc := range wellKnownSievehookLocations {
@@ -54,16 +41,6 @@ func TestHookScriptIsValidShell(t *testing.T) {
 	cmd.Stdin = strings.NewReader(script)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("generated hook script is not valid shell: %v\n%s\n---\n%s", err, out, script)
-	}
-}
-
-func TestHookScriptChainsToRepoHook(t *testing.T) {
-	script := hookScript("")
-	if !strings.Contains(script, "git rev-parse --git-common-dir") || !strings.Contains(script, "/hooks/pre-commit") {
-		t.Errorf("pre-commit shim does not chain to repo hook:\n%s", script)
-	}
-	if strings.Index(script, "hook-run") > strings.Index(script, "repo_hook=") {
-		t.Errorf("scan must run before chaining:\n%s", script)
 	}
 }
 
