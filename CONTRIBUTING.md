@@ -6,7 +6,7 @@ Thanks for helping improve sievehook.
 - Open an issue before large changes.
 - Run `go vet ./...` and `go test ./...` before submitting; CI runs the same.
 - Add or update tests for bug fixes.
-- One logical change per pull request, referencing the issue (`Fixes #N`).
+- One logical change per pull request; reference its issue if it has one.
 
 ## Development
 

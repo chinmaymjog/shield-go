@@ -11,8 +11,8 @@ What sievehook defends against, what it relies on, and its known gaps are in the
 Please **do not open a public issue**. Use GitHub's private reporting:
 <https://github.com/chinmaymjog/sievehook/security/advisories/new>
 
-You can expect an initial response within a few days. Please include affected
-version, reproduction steps, and impact.
+This project has one maintainer, so there is no guaranteed response time. Please
+include the affected version, reproduction steps, and impact.
 
 ## Supported versions
 

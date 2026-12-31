@@ -90,7 +90,7 @@ sievehook does not trust:
 
 - **Mitigation:** extraction accepts only a regular-file entry with the expected
   name, writes at most 1 GiB, and creates the output exclusively with mode 0700.
-  Symlinks, hardlinks and directories are rejected. (#37)
+  Symlinks, hardlinks and directories are rejected.
 - **Residual:** this is defence in depth. The checksum pin is the primary
   control.
 
@@ -101,12 +101,12 @@ sievehook does not trust:
   by someone else are refused. A cached binary that is not a regular file owned
   by the user, or is group/world-writable, is deleted and re-fetched through the
   verified download rather than executed. This also covers
-  `SIEVEHOOK_HOME` pointing at a directory owned by someone else. (#38)
+  `SIEVEHOOK_HOME` pointing at a directory owned by someone else.
 - **Hooks directory:** `sievehook install` applies the same rules to the state
   directory and the hooks directory (0700, owned by the user, foreign-owned
   directories refused) and installs each hook script 0700 via a temp file and
   rename, so a re-install replaces a loose or symlinked hook instead of writing
-  through it. (#47)
+  through it.
 - **Residual:** a same-user process can still modify the cache. The cached
   binary is not re-hashed against a stored digest, because an attacker who can
   write the binary can write the digest.
@@ -116,7 +116,7 @@ sievehook does not trust:
 - **Mitigation:** releases are signed keylessly with cosign, carry a per-archive
   SBOM and a GitHub build-provenance attestation, so users can check a download
   against the release workflow that built it. Verification steps are in
-  [Verifying a release](verifying.md). (#39)
+  [Verifying a release](verifying.md).
 - **Status:** verified on the v0.5.0 release: checksums, signature and build
   provenance.
 - **Residual:** releases made before signing was added have only
@@ -128,7 +128,7 @@ sievehook does not trust:
   (`.github/workflows/verify-pins.yml`) that runs when
   `internal/engines/spec.go` changes and weekly. It confirms the pinned
   `checksums.txt` digest equals what upstream serves, which also catches an
-  asset replaced under an existing tag (upstream releases are not immutable). (#43)
+  asset replaced under an existing tag (upstream releases are not immutable).
 - **trufflehog:** upstream signs `checksums.txt` keylessly with cosign, so the
   same check verifies the signature against trufflehog's own release workflow
   identity and the GitHub OIDC issuer. A pin that was not signed by that workflow
@@ -198,16 +198,20 @@ coverage that is not there.
 - **`git commit --no-verify` and hook overrides.** A developer who wants to
   bypass the hook can. sievehook catches accidents, not intent. Server-side or CI
   scanning is the control for that.
+- **Commits git makes without the pre-commit hook** (`cherry-pick`, `rebase`,
+  `revert`, a merge without conflicts) are not scanned.
+- **Binary files, lock files and SVGs** are skipped by gitleaks' default rules.
+  trufflehog still reports credentials it can verify.
 - **A committed `.gitleaksignore` is trusted.** Only the version at `HEAD` is
   honoured, so an entry cannot suppress a finding in the commit that adds it, and
   sievehook warns when the working-tree copy differs. But a repository that ships a
   `.gitleaksignore` in its history can still suppress findings in later commits
   without the developer having reviewed it, and sievehook does not report when an
-  entry actually suppressed something. (#46)
+  entry actually suppressed something.
 - **Inline `gitleaks:allow` comments are honoured**, including in the commit
   that adds the secret. Review is the control.
 - **Overrides added after install** are not noticed until
-  `sievehook check-conflicts` runs again (see above). (#48)
+  `sievehook check-conflicts` runs again (see above).
 - **git older than 2.41** still applies `.gitattributes`, so a file marked
   `-diff` is not scanned by gitleaks.
 - **A previous global `core.hooksPath` is replaced** by `sievehook install`, which
@@ -232,9 +236,3 @@ coverage that is not there.
 - **`$PATH` lookup.** The hook script finds `sievehook` on `$PATH` first, then a few
   well-known install locations. An attacker who controls `$PATH` can run a
   different `sievehook`.
-
-## Open items
-
-| Item | Tracking |
-| --- | --- |
-| Report when a committed `.gitleaksignore` entry suppresses a finding | follow-up to #46 |
