@@ -214,8 +214,7 @@ coverage that is not there.
   warns but does not chain to it or restore it.
 - **History.** Only what is staged in this commit is scanned. Secrets already in
   history, or in unstaged files, are out of scope.
-- **Deletions and mode changes are not scanned.** The staged-file filter is
-  add/copy/modify/rename only.
+- **Deletions are not scanned.** A deletion adds no content.
 - **Verification sends candidate secrets to their provider.** trufflehog's
   `--only-verified` confirms a credential by trying it against the live service.
   That means a candidate secret is sent to its own provider's API from the

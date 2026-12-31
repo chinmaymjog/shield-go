@@ -18,18 +18,19 @@ func RepoRoot() (string, error) {
 }
 
 // HasStagedChanges reports whether there is any staged add/copy/modify/
-// rename change to scan. Mirrors `git diff --cached --quiet
-// --diff-filter=ACMR`: nothing staged means skip the hook entirely,
+// rename/type change to scan (a type change is, for example, a symlink replaced
+// by a regular file). Mirrors `git diff --cached --quiet
+// --diff-filter=ACMRT`: nothing staged means skip the hook entirely,
 // including the engine downloads.
 func HasStagedChanges(repoRoot string) bool {
-	cmd := exec.Command("git", "-C", repoRoot, "diff", "--cached", "--quiet", "--diff-filter=ACMR")
+	cmd := exec.Command("git", "-C", repoRoot, "diff", "--cached", "--quiet", "--diff-filter=ACMRT")
 	return cmd.Run() != nil
 }
 
 // ChangedFiles lists the files staged in this commit (add/copy/modify/
-// rename only) — the exact set the hook snapshots and scans.
+// rename/type change) — the exact set the hook snapshots and scans.
 func ChangedFiles(repoRoot string) ([]string, error) {
-	out, err := exec.Command("git", "-C", repoRoot, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").Output()
+	out, err := exec.Command("git", "-C", repoRoot, "diff", "--cached", "--name-only", "--diff-filter=ACMRT", "-z").Output()
 	if err != nil {
 		return nil, err
 	}
