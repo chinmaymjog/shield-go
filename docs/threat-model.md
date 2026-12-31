@@ -1,6 +1,6 @@
 # Threat model
 
-sievehook installs a git hook on every repository on a developer's machine and
+sievehook installs a global git hook on a developer's machine and
 downloads and executes third-party binaries on each commit. This document
 states what it is trying to protect, who it is defending against, what it
 relies on, and what it does not cover. It describes the code as of the commit
