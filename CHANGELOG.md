@@ -5,6 +5,10 @@ Releases before 0.4.0 are described on the
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
+No change in how sievehook behaves.
+
 ### Changed
 
 - The deny-list, hook conflict, release verification and releasing guides moved
@@ -23,5 +27,6 @@ Releases before 0.4.0 are described on the
   silently off. Rename any `SHIELD_*`, `SOURCEGUARD_SHIELD_HOME` or `SG_SHIELD_*`
   variables, and update Husky hooks or `crontab` lines that mention `shield`.
 
-[Unreleased]: https://github.com/chinmaymjog/sievehook/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/chinmaymjog/sievehook/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/chinmaymjog/sievehook/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/chinmaymjog/sievehook/releases/tag/v0.4.0
