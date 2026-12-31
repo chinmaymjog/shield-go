@@ -198,6 +198,10 @@ coverage that is not there.
 - **`git commit --no-verify` and hook overrides.** A developer who wants to
   bypass the hook can. sievehook catches accidents, not intent. Server-side or CI
   scanning is the control for that.
+- **Commits git makes without the pre-commit hook** (`cherry-pick`, `rebase`,
+  `revert`, a merge without conflicts) are not scanned.
+- **Binary files, lock files and SVGs** are skipped by gitleaks' default rules.
+  trufflehog still reports credentials it can verify.
 - **A committed `.gitleaksignore` is trusted.** Only the version at `HEAD` is
   honoured, so an entry cannot suppress a finding in the commit that adds it, and
   sievehook warns when the working-tree copy differs. But a repository that ships a

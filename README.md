@@ -8,8 +8,9 @@ they ever reach a commit.
 Ships as a single static Go binary with no runtime dependencies beyond git
 itself. It installs **once per machine**, not once per repo: `sievehook
 install` points git's global `core.hooksPath` at a hook script sievehook
-writes, so every repository on that machine — current and future clones —
-gets scanned automatically. There's no `.pre-commit-config.yaml`, no
+writes, so it applies to your current and future repositories (except those
+that set their own `core.hooksPath`, see
+[Hook conflicts](docs/hook-conflicts.md)). There's no `.pre-commit-config.yaml`, no
 per-repo setup, nothing for a consumer repo to opt into or maintain.
 
 A blocked commit looks like this:
@@ -98,7 +99,7 @@ succeeds, see [Troubleshooting](#troubleshooting). Then delete the directory:
 cd .. && rm -rf sievehook-test
 ```
 
-From then on every `git commit` scans what is staged. A clean commit prints one
+From then on `git commit` scans what is staged. A clean commit prints one
 `scanning N staged file(s)` line and goes through.
 
 ## Upgrade
@@ -192,7 +193,8 @@ checksum-verified and cached in `~/.sievehook/bin`. The
 **Catches:**
 - Credentials in a known format (AWS, GitHub, Stripe, GitLab, private keys and
   the rest of gitleaks' default rules).
-- Any credential trufflehog can verify as live with its provider.
+- Credentials that trufflehog recognises and confirms as live with their
+  provider.
 - Values assigned to names containing `password`, `passwd`, `pass` or `secret`,
   such as `MYSQL_PASSWORD`.
 - Passwords inside Postgres, MySQL, MongoDB, Redis and AMQP connection strings.
@@ -205,6 +207,13 @@ checksum-verified and cached in `~/.sievehook/bin`. The
   examples such as `AKIAIOSFODNN7EXAMPLE`.
 - A random string under an unrelated name, with no known format.
 - Secrets already in your history: only staged changes are scanned.
+- Commits made without the pre-commit hook. Git does not run it for
+  `cherry-pick`, `rebase`, `revert` or a merge without conflicts, and
+  `git commit --no-verify` skips it.
+- Known formats inside binary files, lock files or SVGs. gitleaks skips them;
+  only a credential that trufflehog can verify is caught there.
+
+It catches accidents on your machine. Keep a server-side scan as well.
 
 A realistic, random fake secret that gets through is a bug: please report it.
 
