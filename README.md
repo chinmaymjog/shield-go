@@ -473,17 +473,17 @@ export SIEVEHOOK_HOME=$(mktemp -d) # isolates sievehook's state dir
 [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) runs on disposable
 macOS and Ubuntu runners:
 
-- builds the pull request's code, installs it as the global hook and checks that
-  real commits are blocked and allowed ([`scripts/e2e.sh`](scripts/e2e.sh));
-- installs that code with `brew`;
-- installs the **published** release both ways described above, then blocks a
-  commit, upgrades and uninstalls. This job also runs weekly.
+- on pull requests, builds the code, installs it as the global hook and checks
+  that real commits are blocked and allowed ([`scripts/e2e.sh`](scripts/e2e.sh));
+- weekly, also installs the **published** release with the
+  [manual commands](#without-homebrew) and blocks a commit.
+
+The Homebrew install is tested in
+[homebrew-tap](https://github.com/chinmaymjog/homebrew-tap).
 
 What is faked: the credentials are random strings, so trufflehog's live
 verification never finds anything and the blocks come from gitleaks and the
-deny-list. The pull-request `brew` job uses a temporary local tap and locally
-built, unsigned archives in place of a GitHub release. Publishing a release is
-not tested.
+deny-list. Publishing a release is not tested.
 
 ## Releasing
 
