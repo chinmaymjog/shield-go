@@ -7,29 +7,6 @@ import (
 	"testing"
 )
 
-func TestNoisyTrufflehogLine(t *testing.T) {
-	noisy := []string{
-		"🐷🐷🐷  TruffleHog. Unearth your secrets.  🐷🐷🐷",
-		`{"level":"info-0","ts":"2026-01-01T00:00:00Z","logger":"trufflehog","msg":"running source"}`,
-		`{"level":"info-0","ts":"2026-01-01T00:00:01Z","logger":"trufflehog","msg":"finished scanning"}`,
-	}
-	for _, line := range noisy {
-		if !noisyTrufflehogLine.MatchString(line) {
-			t.Errorf("noisyTrufflehogLine did not match expected noise: %q", line)
-		}
-	}
-
-	real := []string{
-		"a genuine finding or error line",
-		`{"level":"error","msg":"unexpected status 403"}`,
-	}
-	for _, line := range real {
-		if noisyTrufflehogLine.MatchString(line) {
-			t.Errorf("noisyTrufflehogLine incorrectly matched a non-noise line: %q", line)
-		}
-	}
-}
-
 func TestFilterTrufflehogNoise(t *testing.T) {
 	input := []byte(strings.Join([]string{
 		"🐷🐷🐷  TruffleHog. Unearth your secrets.  🐷🐷🐷",

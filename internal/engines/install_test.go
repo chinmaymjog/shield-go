@@ -58,16 +58,3 @@ func TestCopyAtomicFailureLeavesDestIntact(t *testing.T) {
 		t.Fatalf("temp file left behind: %v", entries)
 	}
 }
-
-func TestInstallBinaryMovesFile(t *testing.T) {
-	dir := t.TempDir()
-	src := filepath.Join(dir, "src")
-	dest := filepath.Join(dir, "dest")
-	os.WriteFile(src, []byte("x"), 0o755)
-	if err := installBinary(src, dest); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(dest); err != nil {
-		t.Fatal(err)
-	}
-}

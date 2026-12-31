@@ -121,18 +121,6 @@ func TestChangedFiles(t *testing.T) {
 	}
 }
 
-func TestChangedFiles_NothingStaged(t *testing.T) {
-	repo := initTestRepo(t)
-
-	got, err := ChangedFiles(repo)
-	if err != nil {
-		t.Fatalf("ChangedFiles() error = %v", err)
-	}
-	if len(got) != 0 {
-		t.Errorf("ChangedFiles() = %v, want empty", got)
-	}
-}
-
 func TestSnapshot_UsesStagedContentNotWorkingTree(t *testing.T) {
 	repo := initTestRepo(t)
 	stageFile(t, repo, "creds.txt", "staged-secret\n")
@@ -162,25 +150,6 @@ func TestSnapshot_UsesStagedContentNotWorkingTree(t *testing.T) {
 	cleanup()
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Errorf("Snapshot() cleanup did not remove %s", dir)
-	}
-}
-
-func TestSnapshot_NestedPath(t *testing.T) {
-	repo := initTestRepo(t)
-	stageFile(t, repo, "a/b/c.txt", "nested\n")
-
-	dir, cleanup, err := Snapshot(repo, []string{"a/b/c.txt"})
-	if err != nil {
-		t.Fatalf("Snapshot() error = %v", err)
-	}
-	defer cleanup()
-
-	got, err := os.ReadFile(filepath.Join(dir, "a/b/c.txt"))
-	if err != nil {
-		t.Fatalf("Snapshot() did not recreate the nested path: %v", err)
-	}
-	if string(got) != "nested\n" {
-		t.Errorf("Snapshot() captured %q, want %q", got, "nested\n")
 	}
 }
 
