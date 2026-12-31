@@ -5,6 +5,11 @@ Releases before 0.4.0 are described on the
 
 ## [Unreleased]
 
+### Changed
+
+- The messages from `sievehook install` and Homebrew no longer say that every
+  repository is covered, and name what is not scanned.
+
 ## [0.5.1] - 2026-12-31
 
 ### Security

@@ -23,8 +23,8 @@ var wellKnownSievehookLocations = []string{
 
 // runInstall wires sievehook into git as a global pre-commit hook: writes a
 // hook script under sievehook's hooks dir and points git's global
-// core.hooksPath at it. Every repo on the machine — current and future
-// clones — is covered from then on; there's nothing to change per-repo.
+// core.hooksPath at it. It applies to current and future repos without per-repo
+// setup, except those that set a local core.hooksPath.
 // Safe to re-run any time (e.g. after upgrading sievehook).
 func runInstall(args []string) int {
 	if code, done := rejectArgs("install", args); done {
@@ -79,7 +79,8 @@ func runInstall(args []string) int {
 	}
 	fmt.Println("✅ sievehook installed.")
 	fmt.Println("   core.hooksPath =", hooksDir)
-	fmt.Println("   Every repo on this machine is now protected — no per-repo setup needed.")
+	fmt.Println("   `git commit` is now scanned in your repos, except those with their own core.hooksPath.")
+	fmt.Println("   Not scanned: cherry-pick, rebase, revert, clean merges and commit --no-verify.")
 	fmt.Println()
 
 	// core.hooksPath is the LOWEST-precedence git hook setting: any repo

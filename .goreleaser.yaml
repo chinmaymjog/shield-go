@@ -88,5 +88,5 @@ brews:
     # security tool while still being hard to miss.
     caveats: |
       Run `sievehook install` to activate the pre-commit hook (sets git's
-      global core.hooksPath — covers every repo on this machine).
+      global core.hooksPath, which a repo with its own core.hooksPath overrides).
       Run `sievehook uninstall` before `brew uninstall` to reverse it.
