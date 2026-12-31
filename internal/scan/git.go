@@ -46,7 +46,7 @@ func ChangedFiles(repoRoot string) ([]string, error) {
 // has no staged-diff mode — can be scoped to exactly what's about to be
 // committed. Returns the directory and a cleanup func.
 func Snapshot(repoRoot string, files []string) (string, func(), error) {
-	dir, err := os.MkdirTemp("", "sg-sievehook-staged-*")
+	dir, err := os.MkdirTemp("", "sievehook-staged-*")
 	if err != nil {
 		return "", nil, err
 	}

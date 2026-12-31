@@ -8,7 +8,6 @@ package conflicts
 import (
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/chinmaymjog/sievehook/internal/engines"
 )
@@ -24,8 +23,7 @@ func HooksDir() (string, error) {
 
 // ScanRoots decides which directories to walk. explicitRoot, if non-empty,
 // is used verbatim. Otherwise the default is intentionally narrow (common
-// developer roots) for speed on large home directories; set
-// SIEVEHOOK_DEEP_CONFLICT_SCAN=true to force a full-home walk instead.
+// developer roots) for speed on large home directories.
 func ScanRoots(explicitRoot string) []string {
 	if explicitRoot != "" {
 		return []string{explicitRoot}
@@ -34,10 +32,6 @@ func ScanRoots(explicitRoot string) []string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil
-	}
-
-	if deepScanEnabled() {
-		return []string{home}
 	}
 
 	var roots []string
@@ -51,12 +45,4 @@ func ScanRoots(explicitRoot string) []string {
 		roots = []string{home}
 	}
 	return roots
-}
-
-func deepScanEnabled() bool {
-	switch strings.ToLower(os.Getenv("SIEVEHOOK_DEEP_CONFLICT_SCAN")) {
-	case "1", "true", "yes", "y", "on":
-		return true
-	}
-	return false
 }

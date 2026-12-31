@@ -5,6 +5,12 @@ Releases before 0.4.0 are described on the
 
 ## [Unreleased]
 
+### Changed
+
+- `install`, `uninstall`, `check-conflicts` and the `denylist` commands reject
+  unexpected arguments. Before, `sievehook uninstall --help` uninstalled.
+- `SIEVEHOOK_DEEP_CONFLICT_SCAN` is removed; use `sievehook check-conflicts ~`.
+
 ## [0.5.1] - 2026-12-31
 
 ### Security

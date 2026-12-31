@@ -40,7 +40,7 @@ func runGitleaks(binPath, configPath, repoRoot string) (bool, error) {
 		return false, fmt.Errorf("git hash-object: %w", err)
 	}
 
-	source, err := os.MkdirTemp("", "sg-sievehook-gitleaks-src-*")
+	source, err := os.MkdirTemp("", "sievehook-gitleaks-src-*")
 	if err != nil {
 		return false, err
 	}

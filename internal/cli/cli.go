@@ -48,6 +48,24 @@ func Run(args []string) int {
 	}
 }
 
+// rejectArgs handles the arguments of a command that takes none. done reports
+// that the command must not run: a help flag prints the usage, anything else is
+// an error. Without this, "sievehook uninstall --help" would uninstall.
+func rejectArgs(command string, args []string) (code int, done bool) {
+	if len(args) == 0 {
+		return 0, false
+	}
+	if isHelp(args[0]) {
+		printUsage(os.Stdout)
+		return 0, true
+	}
+	fmt.Fprintf(os.Stderr, "sievehook: %s does not take %q\n\n", command, args[0])
+	printUsage(os.Stderr)
+	return 2, true
+}
+
+func isHelp(arg string) bool { return arg == "-h" || arg == "--help" || arg == "help" }
+
 func printUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage: sievehook <command> [flags]
 

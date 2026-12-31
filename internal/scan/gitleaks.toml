@@ -1,4 +1,4 @@
-title = "Org Secret Scanning Rules"
+title = "sievehook rules"
 version = 3
 
 [extend]
@@ -7,7 +7,7 @@ useDefault = true
 [[rules]]
 id = "generic-password-rule"
 description = "Generic password assignment"
-# SIEVEHOOK-5: the left boundary is `(?:^|[^A-Za-z])`, not `\b` — `\b` treats
+# The left boundary is `(?:^|[^A-Za-z])`, not `\b` — `\b` treats
 # `_` as a word character, so it can't see a boundary inside compound names
 # like MYSQL_PASSWORD/DB_PASSWORD/APP_SECRET (one continuous \w+ run, no
 # internal \b at all). Requiring "not preceded by a letter" instead still

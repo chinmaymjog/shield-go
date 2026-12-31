@@ -27,6 +27,9 @@ var wellKnownSievehookLocations = []string{
 // clones — is covered from then on; there's nothing to change per-repo.
 // Safe to re-run any time (e.g. after upgrading sievehook).
 func runInstall(args []string) int {
+	if code, done := rejectArgs("install", args); done {
+		return code
+	}
 	hooksDir, err := conflicts.HooksDir()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "sievehook:", err)

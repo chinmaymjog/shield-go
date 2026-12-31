@@ -214,3 +214,29 @@ func TestReplacedHooksPathWarning(t *testing.T) {
 		t.Errorf("warning does not say how to restore the old value: %q", got)
 	}
 }
+
+// A help flag or a stray argument must never install or uninstall anything.
+func TestInstallAndUninstallRejectArguments(t *testing.T) {
+	sievehookHome := isolateInstall(t)
+
+	for arg, want := range map[string]int{"--help": 0, "-h": 0, "--force": 2} {
+		if rc := runInstall([]string{arg}); rc != want {
+			t.Errorf("install %s = %d, want %d", arg, rc, want)
+		}
+	}
+	if _, err := os.Stat(sievehookHome); !os.IsNotExist(err) {
+		t.Fatal("install ran despite an argument")
+	}
+
+	if rc := runInstall(nil); rc != 0 {
+		t.Fatalf("runInstall = %d, want 0", rc)
+	}
+	for arg, want := range map[string]int{"--help": 0, "--dry-run": 2} {
+		if rc := runUninstall([]string{arg}); rc != want {
+			t.Errorf("uninstall %s = %d, want %d", arg, rc, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(sievehookHome, "hooks", "pre-commit")); err != nil {
+		t.Fatal("uninstall ran despite an argument")
+	}
+}
