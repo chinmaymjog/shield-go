@@ -137,7 +137,6 @@ Nothing needs configuring. These are the knobs:
 | `~/.config/sievehook/denylist` | Private terms to block. See [Deny-list guard](docs/deny-list.md). |
 | `SIEVEHOOK_DENYLIST_FILE` | Use a different deny-list file. Otherwise `$XDG_CONFIG_HOME/sievehook/denylist`, then `~/.config/sievehook/denylist`. |
 | `SIEVEHOOK_HOME` | Where hooks and engines live (default `~/.sievehook`). It must be set both for `sievehook install` and in every environment that commits, so put it in your shell profile. |
-| `SIEVEHOOK_DEEP_CONFLICT_SCAN=true` | Make `sievehook check-conflicts` walk the whole home directory. |
 
 The detection rules and engine versions are built into the binary; changing
 them means building your own.

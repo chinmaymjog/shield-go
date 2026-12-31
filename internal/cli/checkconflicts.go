@@ -12,7 +12,15 @@ import (
 // sievehook's global hook. Purely informational — always exits 0.
 func runCheckConflicts(args []string) int {
 	var root string
-	if len(args) > 0 {
+	if len(args) > 0 && isHelp(args[0]) {
+		printUsage(os.Stdout)
+		return 0
+	}
+	if len(args) > 1 || (len(args) == 1 && strings.HasPrefix(args[0], "-")) {
+		fmt.Fprintln(os.Stderr, "sievehook: usage: sievehook check-conflicts [root]")
+		return 2
+	}
+	if len(args) == 1 {
 		root = args[0]
 	}
 

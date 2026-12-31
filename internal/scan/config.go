@@ -13,7 +13,7 @@ var gitleaksConfig []byte
 // binary — like the engine version pins, changing it means shipping a new
 // sievehook release, not editing a file out of band.
 func writeConfig() (string, func(), error) {
-	f, err := os.CreateTemp("", "sg-sievehook-gitleaks-*.toml")
+	f, err := os.CreateTemp("", "sievehook-gitleaks-*.toml")
 	if err != nil {
 		return "", nil, err
 	}

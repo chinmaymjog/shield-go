@@ -4,8 +4,7 @@
 //
 //	go build -ldflags "-X github.com/chinmaymjog/sievehook/internal/version.Version=1.2.3" ./cmd/sievehook
 //
-// goreleaser will do this automatically once the release pipeline (a later
-// module) is wired up. Until then, local builds report "dev".
+// goreleaser sets them for releases; a local build reports "dev".
 package version
 
 var (

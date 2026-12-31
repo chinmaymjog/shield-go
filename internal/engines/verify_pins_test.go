@@ -2,7 +2,8 @@
 
 // This test talks to the real GitHub release endpoints and shells out to
 // cosign, so it is excluded from the normal `go test ./...`. Run it with
-// scripts/verify-pins.sh; CI runs it when spec.go changes and weekly.
+// `go test -tags verifypins ./internal/engines`; CI does when spec.go changes and
+// weekly.
 //
 // It answers: is the checksums digest pinned in spec.go really what upstream
 // published, and for engines that sign their releases, was it signed by the

@@ -125,7 +125,7 @@ sievehook does not trust:
 ### An upstream engine release is compromised
 
 - **Mitigation:** the pin (see above), plus a CI check
-  (`scripts/verify-pins.sh`, `.github/workflows/verify-pins.yml`) that runs when
+  (`.github/workflows/verify-pins.yml`) that runs when
   `internal/engines/spec.go` changes and weekly. It confirms the pinned
   `checksums.txt` digest equals what upstream serves, which also catches an
   asset replaced under an existing tag (upstream releases are not immutable). (#43)
@@ -159,8 +159,7 @@ all stop the hook from running with no error:
 - A `git -c core.hooksPath=...` override or `GIT_CONFIG_*` environment.
 
 **Mitigation:** `sievehook install` and `sievehook check-conflicts` walk common
-developer roots (`~/repos`, `~/src`, `~/work`, `~/workspace`, or the whole home
-directory with `SIEVEHOOK_DEEP_CONFLICT_SCAN=true`) and report repos whose local
+developer roots (`~/repos`, `~/src`, `~/work`, `~/workspace`) and report repos whose local
 `core.hooksPath` overrides sievehook's. The check is informational and only runs
 when invoked, so a repo that adds an override later is not noticed until it is
 run again. This cannot be closed from inside the hook, which never runs in such a

@@ -16,6 +16,12 @@ func runDenylist(args []string) int {
 		return 2
 	}
 	switch args[0] {
+	case "check", "status", "init":
+		if code, done := rejectArgs("denylist "+args[0], args[1:]); done {
+			return code
+		}
+	}
+	switch args[0] {
 	case "hook":
 		if len(args) < 2 {
 			denylistUsage()

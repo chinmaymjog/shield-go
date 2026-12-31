@@ -17,6 +17,9 @@ import (
 // binaries, hook script, everything). The sievehook binary itself is left
 // alone; removing it is `brew uninstall`'s job.
 func runUninstall(args []string) int {
+	if code, done := rejectArgs("uninstall", args); done {
+		return code
+	}
 	fmt.Println("🛡️  Uninstalling sievehook...")
 
 	hooksDir, err := conflicts.HooksDir()

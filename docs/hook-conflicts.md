@@ -15,8 +15,7 @@ sievehook check-conflicts [root]
 scans for exactly this (`sievehook install` also runs it automatically right
 after installing). With no argument it walks a handful of common developer
 directories under `$HOME` (`repos`, `src`, `work`, `workspace`); pass an
-explicit root to scope it, or set `SIEVEHOOK_DEEP_CONFLICT_SCAN=true` to
-walk the whole home directory. If it finds a conflict, the fix is to have
+root to choose another folder (`~` for your whole home directory). If it finds a conflict, the fix is to have
 that repo's existing hook manager also invoke sievehook's hook — `sievehook
 check-conflicts` prints the exact line to add (e.g. to `.husky/pre-commit`)
 for each conflicting repo it finds.
