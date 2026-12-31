@@ -211,3 +211,28 @@ func TestSnapshot_ManyFilesExceedsArgMax(t *testing.T) {
 		}
 	}
 }
+
+// A symlink replaced by a regular file is a "type change". Its content must be
+// scanned like any other addition.
+func TestTypeChangeIsScanned(t *testing.T) {
+	repo := initTestRepo(t)
+	if err := os.Symlink("elsewhere", filepath.Join(repo, "link")); err != nil {
+		t.Fatal(err)
+	}
+	commitFile(t, repo, "base.txt", "x")
+	gitRun(t, repo, "add", "link")
+	gitRun(t, repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+		"commit", "-q", "--no-verify", "-m", "add link")
+	if err := os.Remove(filepath.Join(repo, "link")); err != nil {
+		t.Fatal(err)
+	}
+	stageFile(t, repo, "link", "now a file\n")
+
+	if !HasStagedChanges(repo) {
+		t.Error("HasStagedChanges() = false for a type change")
+	}
+	got, err := ChangedFiles(repo)
+	if err != nil || !equalUnordered(got, []string{"link"}) {
+		t.Errorf("ChangedFiles() = %v, %v; want [link]", got, err)
+	}
+}

@@ -13,6 +13,9 @@ Releases before 0.4.0 are described on the
   terminal. Only the detector, file and line are shown now. All earlier versions
   are affected: if one of your commits was blocked by trufflehog and the output
   was logged or shared, rotate that credential.
+- A tracked symlink replaced by a regular file was not scanned, by the secret
+  scan or the deny-list, when it was the change being committed. All earlier
+  versions are affected.
 
 ## [0.5.0] - 2026-12-31
 
