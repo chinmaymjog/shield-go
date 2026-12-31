@@ -15,10 +15,5 @@ AI tools are welcome, with these rules:
 - Don't paste secrets, tokens, or private data into AI tools or issues.
 - Low-effort, bulk, or off-topic AI-generated PRs and issues may be closed without review.
 
-## Maintainer automation
-The `@claude` GitHub workflow is restricted to the repository owner. Comments
-from anyone else never trigger it. Agent-authored PRs get the same review and
-CI requirements as any other PR and are never auto-merged.
-
 ## Security issues
 See [SECURITY.md](SECURITY.md); do not file them as public issues.

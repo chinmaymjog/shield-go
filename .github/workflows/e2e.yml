@@ -1,10 +1,10 @@
 name: End-to-end
 
-# Installs sievehook the ways the README describes on disposable runners and checks
-# with real commits and real engines what is blocked (scripts/e2e.sh). The
-# README's "Testing" section says what is faked. No secrets are used. Weekly too,
-# because the published release and the tap change without a change here. Not a
-# required check: path-filtered on PRs.
+# Installs sievehook on disposable runners and checks with real commits and real
+# engines what is blocked (scripts/e2e.sh): the pull request's code, and weekly or
+# by hand the published release, installed with the README's manual commands. The
+# Homebrew install is tested in chinmaymjog/homebrew-tap. No secrets are used.
+# Not a required check: path-filtered on PRs.
 on:
   pull_request:
     paths:
@@ -14,7 +14,6 @@ on:
       - go.mod
       - go.sum
       - .goreleaser.yaml
-      - README.md
       - .github/workflows/e2e.yml
   schedule:
     - cron: "29 5 * * 1"
@@ -26,11 +25,6 @@ permissions:
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
-
-env:
-  HOMEBREW_NO_AUTO_UPDATE: "1"
-  HOMEBREW_NO_INSTALL_CLEANUP: "1"
-  HOMEBREW_NO_ANALYTICS: "1"
 
 jobs:
   source:
@@ -50,44 +44,9 @@ jobs:
           go-version-file: go.mod
       - run: scripts/e2e.sh
 
-  brew-local:
-    name: brew install of this code (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
-      - name: Build archives and formula as a release would
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
-        with:
-          distribution: goreleaser
-          version: "~> v2"
-          args: release --snapshot --clean --skip=sign,sbom,publish
-      - name: Put Homebrew on PATH (Linux)
-        if: runner.os == 'Linux'
-        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
-      - name: Install from a temporary local tap
-        run: |
-          brew tap-new --no-git sievehook-ci/local
-          brew trust sievehook-ci/local || true
-          sed "s#https://github.com/chinmaymjog/sievehook/releases/download/[^/]*/#file://$PWD/dist/#" \
-            dist/homebrew/Formula/sievehook.rb > "$(brew --repository sievehook-ci/local)/Formula/sievehook.rb"
-          brew install sievehook-ci/local/sievehook
-          brew test sievehook-ci/local/sievehook
-      - name: Block a real commit with the installed binary
-        run: E2E_INSTALLED=1 scripts/e2e.sh
-
   published:
     name: Published release (${{ matrix.os }})
+    if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -98,25 +57,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Put Homebrew on PATH (Linux)
-        if: runner.os == 'Linux'
-        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
-      - name: Install with Homebrew, as in the README
-        run: |
-          brew update
-          brew tap chinmaymjog/tap
-          brew trust chinmaymjog/tap || true
-          brew install chinmaymjog/tap/sievehook
-      - name: Block a real commit
-        run: E2E_INSTALLED=1 E2E_PUBLISHED=1 scripts/e2e.sh
-      - name: Upgrade and uninstall, as in the README
-        run: |
-          brew upgrade chinmaymjog/tap/sievehook
-          sievehook install
-          sievehook uninstall
-          brew uninstall chinmaymjog/tap/sievehook
-          brew untap chinmaymjog/tap
-          test ! -e "$(brew --prefix)/bin/sievehook"
       - name: Install without Homebrew, using the README's own commands
         env:
           GH_TOKEN: ${{ github.token }}
