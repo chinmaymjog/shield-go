@@ -5,12 +5,6 @@ Releases before 0.4.0 are described on the
 
 ## [Unreleased]
 
-### Changed
-
-- `install`, `uninstall`, `check-conflicts` and the `denylist` commands reject
-  unexpected arguments. Before, `sievehook uninstall --help` uninstalled.
-- `SIEVEHOOK_DEEP_CONFLICT_SCAN` is removed; use `sievehook check-conflicts ~`.
-
 ## [0.5.1] - 2026-12-31
 
 ### Security
@@ -22,6 +16,12 @@ Releases before 0.4.0 are described on the
 - A tracked symlink replaced by a regular file was not scanned, by the secret
   scan or the deny-list, when it was the change being committed. All earlier
   versions are affected.
+
+### Changed
+
+- `install`, `uninstall`, `check-conflicts` and the `denylist` commands reject
+  unexpected arguments. Before, `sievehook uninstall --help` uninstalled.
+- `SIEVEHOOK_DEEP_CONFLICT_SCAN` is removed; use `sievehook check-conflicts ~`.
 
 ## [0.5.0] - 2026-12-31
 
