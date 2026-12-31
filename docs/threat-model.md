@@ -117,8 +117,8 @@ sievehook does not trust:
   SBOM and a GitHub build-provenance attestation, so users can check a download
   against the release workflow that built it. Verification steps are in
   [Verifying a release](verifying.md). (#39)
-- **Status:** configured but **not yet exercised by a real release**. Treat the
-  controls as unproven until the first signed release has been verified.
+- **Status:** verified on the v0.5.0 release: checksums, signature and build
+  provenance.
 - **Residual:** releases made before signing was added have only
   `checksums.txt`, which anyone able to alter a release can also alter.
 
@@ -172,6 +172,14 @@ installs shims that forward every standard hook to the repo's own copy. This
 keeps repo hooks working but means a malicious repo's hook runs exactly as it
 would without sievehook.
 
+### A blocked commit prints the secret
+
+- **Mitigation:** gitleaks runs with `--redact`. trufflehog's own report contains
+  the credential, so sievehook reads it as JSON and prints only the detector,
+  file and line.
+- **Residual:** trufflehog's log lines (stderr) are passed through so that errors
+  stay visible.
+
 ### The deny-list leaks the terms it protects
 
 - **Mitigation:** matches are reported as `file:line` or a commit hash, never as
@@ -207,8 +215,7 @@ coverage that is not there.
   warns but does not chain to it or restore it.
 - **History.** Only what is staged in this commit is scanned. Secrets already in
   history, or in unstaged files, are out of scope.
-- **Deletions and mode changes are not scanned.** The staged-file filter is
-  add/copy/modify/rename only.
+- **Deletions are not scanned.** A deletion adds no content.
 - **Verification sends candidate secrets to their provider.** trufflehog's
   `--only-verified` confirms a credential by trying it against the live service.
   That means a candidate secret is sent to its own provider's API from the
@@ -226,14 +233,9 @@ coverage that is not there.
 - **`$PATH` lookup.** The hook script finds `sievehook` on `$PATH` first, then a few
   well-known install locations. An attacker who controls `$PATH` can run a
   different `sievehook`.
-- **trufflehog output.** Whether trufflehog prints the raw matched credential to
-  the terminal when it reports a finding has not been checked here. If it does,
-  that is a leak into scrollback that gitleaks's `--redact` avoids.
 
 ## Open items
 
 | Item | Tracking |
 | --- | --- |
-| Confirm the first signed release verifies as documented | follow-up to #39 |
 | Report when a committed `.gitleaksignore` entry suppresses a finding | follow-up to #46 |
-| Check what trufflehog prints for a finding | not yet filed |

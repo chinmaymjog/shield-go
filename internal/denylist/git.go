@@ -99,13 +99,13 @@ func PreCommit() int {
 			rep.add("the %s identity matches the deny-list (check user.name and user.email for this repository)", v.label)
 		}
 	}
-	if out, err := gitOut(rp.root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"); err == nil {
+	if out, err := gitOut(rp.root, "diff", "--cached", "--name-only", "--diff-filter=ACMRT", "-z"); err == nil {
 		paths := strings.Split(strings.Trim(string(out), "\x00"), "\x00")
 		if n := c.MatchingPaths(paths); n > 0 {
 			rep.add("%d staged file path(s) match the deny-list", n)
 		}
 	}
-	rep.addLocations("staged line: ", diffLocations(c, rp.root, "diff", "--cached", "-U0", "--no-ext-diff", "--diff-filter=ACMR"))
+	rep.addLocations("staged line: ", diffLocations(c, rp.root, "diff", "--cached", "-U0", "--no-ext-diff", "--diff-filter=ACMRT"))
 	if rep.count() == 0 {
 		return 0
 	}
@@ -160,7 +160,7 @@ func scanCommit(c *Config, root, sha string, rep *report) {
 			}
 		}
 	}
-	if out, err := gitOut(root, "diff-tree", "--no-commit-id", "--name-only", "-r", "-m", "--root", "--diff-filter=ACMR", "-z", sha); err == nil {
+	if out, err := gitOut(root, "diff-tree", "--no-commit-id", "--name-only", "-r", "-m", "--root", "--diff-filter=ACMRT", "-z", sha); err == nil {
 		if n := c.MatchingPaths(strings.Split(strings.Trim(string(out), "\x00"), "\x00")); n > 0 {
 			rep.add("commit %s: %d file path(s) match", short, n)
 		}
