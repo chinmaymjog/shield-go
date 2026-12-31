@@ -12,9 +12,20 @@ writes, so every repository on that machine — current and future clones —
 gets scanned automatically. There's no `.pre-commit-config.yaml`, no
 per-repo setup, nothing for a consumer repo to opt into or maintain.
 
-**Platforms:** macOS and Linux, `amd64`/`arm64`. No Windows build —
-goreleaser only cross-compiles `darwin`/`linux` (see
-[`.goreleaser.yaml`](.goreleaser.yaml)).
+A blocked commit looks like this:
+
+```text
+🛡️  sievehook: scanning 1 staged file(s) (gitleaks + trufflehog)...
+Finding:     REDACTED
+Secret:      REDACTED
+RuleID:      github-pat
+Entropy:     4.108695
+File:        config.env
+Line:        1
+Fingerprint: config.env:github-pat:1
+
+❌ sievehook: potential secret(s) detected. Commit blocked.
+```
 
 ## Requirements
 
@@ -104,11 +115,6 @@ Without Homebrew, repeat the [manual install](#without-homebrew) with the new
 `VERSION`. Run `sievehook install` again in both cases, so the hook scripts match
 the new binary.
 
-Releases up to and including v0.3.0 can miss secrets in two cases: an
-uncommitted `.gitleaksignore` suppresses findings, and `color.ui=always` or
-`color.diff=always` in git config stops gitleaks seeing anything. Upgrade to a
-later release; `sievehook version` shows yours.
-
 ## Uninstall
 
 Run `sievehook uninstall` **first**, while `sievehook` is still installed:
@@ -167,107 +173,40 @@ Rotate or revoke it.
 `.gitattributes` entry such as `*.env -diff` also hides those files from
 gitleaks.
 
-## How scanning works
+## How it works
 
-On each `git commit`, the installed hook runs `sievehook hook-run`, which:
+On each commit the hook scans only what is staged, taken from git's index and
+not from your working tree:
 
-1. Exits immediately (no download, no scan) if there's nothing staged, or
-   if you're not inside a git repo at all.
-2. Downloads and caches gitleaks/trufflehog on first use — see
-   [Engine versions](#engine-versions-gitleaks--trufflehog) below.
-3. Runs `gitleaks protect --staged` against the git index diff, from an empty
-   directory, so nothing in your working tree can configure or silence it.
-4. Snapshots the staged files (as they are in the index, not the working
-   tree) into a temp directory and runs `trufflehog filesystem
-   --only-verified` against it — trufflehog has no staged-diff mode, so
-   this scopes it to exactly what's about to be committed.
-5. Blocks the commit (non-zero exit) if either tool reports a finding.
+- **gitleaks** reads the staged diff and looks for known secret formats.
+- **trufflehog** checks the staged files for credentials that its provider
+  confirms are live.
 
-Only what's staged in *this* commit is scanned — pre-existing secrets
-elsewhere in a repo's history are out of scope for a pre-commit hook by
-design; that's a job for a separate history/continuous scanner.
-
-A gitleaks false positive can be suppressed (see
-[False positives](#false-positives)). Only the version of `.gitleaksignore`
-**already committed at `HEAD`** is honoured, so an entry never suppresses a
-finding in the same commit that adds it. If the working-tree copy differs from
-`HEAD`, sievehook warns and uses the committed one.
+Either finding blocks the commit. Both tools are downloaded on first use, so you
+do not install them yourself. Their versions are fixed in each sievehook release,
+checksum-verified and cached in `~/.sievehook/bin`. The
+[threat model](docs/threat-model.md) covers the details.
 
 ## What sievehook catches (and what it won't)
 
-Detection is **shape- and verification-based, not "does this look like a
-secret to a human."** That's a deliberate precision-over-recall choice to
-keep false-positive noise low enough that people don't start ignoring
-blocked commits. In practice:
-
 **Catches:**
-- Real credentials matching a known token format — AWS, GitHub, Stripe,
-  GitLab, private key blocks, and everything else in gitleaks' default
-  ruleset, plus a couple of gaps we've had to close ourselves (see below).
-- Any credential trufflehog can *verify* still works against the live
-  provider — regardless of format, since it doesn't rely on shape at all.
-- `password`/`passwd`/`pass`/`secret`-named assignments, including
-  compound names like `MYSQL_PASSWORD` or `APP_SECRET`
-  ([`internal/scan/gitleaks.toml`](internal/scan/gitleaks.toml)).
-- Connection strings with embedded credentials — a `user:password@host`
-  segment inside a Postgres/MySQL/MongoDB/Redis/AMQP-scheme URL — which
-  gitleaks' own default ruleset doesn't cover at all.
+- Credentials in a known format (AWS, GitHub, Stripe, GitLab, private keys and
+  the rest of gitleaks' default rules).
+- Any credential trufflehog can verify as live with its provider.
+- Values assigned to names containing `password`, `passwd`, `pass` or `secret`,
+  such as `MYSQL_PASSWORD`.
+- Passwords inside Postgres, MySQL, MongoDB, Redis and AMQP connection strings.
 
 **Won't catch:**
-- A fake token in the wrong shape for what it's pretending to be — wrong
-  length, or characters the real format doesn't allow (e.g. a GitHub token
-  needs exactly 36 characters after `ghp_`; a GitLab PAT is `glpat-` + 20
-  alphanumeric characters with no punctuation). This is the single most
-  common cause of "sievehook missed my test secret" — the test value itself
-  wasn't shaped like a real one.
-- Low-entropy/placeholder-looking values — `abcdefghijklmnop...`,
-  repeated characters, sequential digits. Real key material is random;
-  several rules (private keys, AWS keys, generic API keys) gate on entropy
-  specifically to avoid flagging obvious placeholder text.
-- Well-known documented example credentials, e.g. AWS's own
-  `AKIAIOSFODNN7EXAMPLE` — intentionally allowlisted so copying an
-  official SDK example doesn't block a commit.
-- An arbitrary secret-shaped value under a variable name that isn't
-  `password`/`secret`/a recognized vendor's format — e.g. `t1 = "..."` or
-  a made-up `api_key_...` prefix with no real provider behind it. gitleaks
-  does have a generic API-key rule, but it's still name/shape-gated, not a
-  catch-all for "any high-entropy string, anywhere."
-- Secrets already committed to history before sievehook was installed —
-  pre-commit only ever sees what's staged in *this* commit (see
-  [How scanning works](#how-scanning-works) above); that's a different
-  tool's job.
+- A made-up token with the wrong length or characters for its format. A GitHub
+  token needs exactly 36 characters after `ghp_`. This is the usual reason a test
+  secret gets through.
+- Placeholder-looking values (repeated or sequential characters) and documented
+  examples such as `AKIAIOSFODNN7EXAMPLE`.
+- A random string under an unrelated name, with no known format.
+- Secrets already in your history: only staged changes are scanned.
 
-**If you're testing this yourself**, use a realistically-shaped fake (the
-correct prefix and length for whatever you're impersonating) rather than
-an arbitrary string — that's what actually exercises detection. A real
-miss on a realistically-shaped, reasonably-random fake secret is a bug;
-please report it. A miss on a malformed or placeholder-looking one is
-usually working as intended — this section is why.
-
-## Engine versions (gitleaks / trufflehog)
-
-Nothing needs to be pre-installed — gitleaks and trufflehog are downloaded
-on demand, not expected to already be on the machine or on `$PATH`.
-
-The exact trusted version of each tool is pinned in
-[`internal/engines/spec.go`](internal/engines/spec.go) — hardcoded in the
-sievehook source, not a config file read at runtime. `sievehook`'s own version
-*is* the pin: bumping an engine version means editing `spec.go` and cutting
-a new sievehook release.
-
-The first `hook-run` after a fresh install (or after a sievehook version bump
-that changes a pin) downloads that version once and caches it at
-`~/.sievehook/bin/<tool>-<version>-<os>-<arch>`; every commit
-after that reuses the cached binary with no network call. Downloads are
-checksum-verified against a trust anchor baked into `spec.go` before
-anything is extracted or executed — see the comments in
-[`internal/engines/download.go`](internal/engines/download.go) for exactly
-what's verified and why it fails closed on any mismatch.
-
-Caching is keyed by version. After a pin bump, the first commit downloads
-the new version, and any other cached versions of that engine are deleted
-automatically — the cache only ever holds the versions the installed sievehook
-actually uses. `sievehook uninstall` clears the whole cache.
+A realistic, random fake secret that gets through is a bug: please report it.
 
 ## More documentation
 
