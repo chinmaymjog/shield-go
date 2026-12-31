@@ -12,20 +12,6 @@ writes, so every repository on that machine — current and future clones —
 gets scanned automatically. There's no `.pre-commit-config.yaml`, no
 per-repo setup, nothing for a consumer repo to opt into or maintain.
 
-> **Renamed from shield in v0.4.0.** The old names are not read any more. If you
-> installed shield, do this before installing sievehook:
->
-> ```sh
-> shield uninstall
-> brew uninstall chinmaymjog/homebrew-shield/shield
-> brew untap chinmaymjog/homebrew-shield
-> mv ~/.config/shield ~/.config/sievehook   # only if you use the deny-list
-> ```
->
-> Without the `mv`, **the deny-list guard is silently off**. Also rename any
-> `SHIELD_*`, `SOURCEGUARD_SHIELD_HOME` or `SG_SHIELD_*` variables, and update
-> Husky hooks or `crontab` lines that mention `shield`.
-
 **Platforms:** macOS and Linux, `amd64`/`arm64`. No Windows build —
 goreleaser only cross-compiles `darwin`/`linux` (see
 [`.goreleaser.yaml`](.goreleaser.yaml)).
@@ -72,7 +58,7 @@ sievehook install
 ```
 
 Stop if the `shasum` line does not say `OK`. See
-[Verifying a release](#verifying-a-release) for the stronger checks.
+[Verifying a release](docs/verifying.md) for the stronger checks.
 
 ### What `sievehook install` changes
 
@@ -148,13 +134,13 @@ Nothing needs configuring. These are the knobs:
 | Setting | Effect |
 | --- | --- |
 | `.gitleaksignore` in a repo | Suppresses listed gitleaks findings, once committed. See [False positives](#false-positives). |
-| `~/.config/sievehook/denylist` | Private terms to block. See [Deny-list guard](#deny-list-guard). |
+| `~/.config/sievehook/denylist` | Private terms to block. See [Deny-list guard](docs/deny-list.md). |
 | `SIEVEHOOK_DENYLIST_FILE` | Use a different deny-list file. Otherwise `$XDG_CONFIG_HOME/sievehook/denylist`, then `~/.config/sievehook/denylist`. |
 | `SIEVEHOOK_HOME` | Where hooks and engines live (default `~/.sievehook`). It must be set both for `sievehook install` and in every environment that commits, so put it in your shell profile. |
 | `SIEVEHOOK_DEEP_CONFLICT_SCAN=true` | Make `sievehook check-conflicts` walk the whole home directory. |
 
 The detection rules and engine versions are built into the binary; changing
-them means building your own (see [Forking](#forking-this-for-your-own-org)).
+them means building your own.
 
 ### False positives
 
@@ -172,7 +158,7 @@ Rotate or revoke it.
 
 | Symptom | Cause and fix |
 | --- | --- |
-| A commit with a fake token succeeds | Check `git config --show-origin core.hooksPath` inside that repo. A repo-level value (Husky and similar) overrides sievehook: see [Local hooksPath conflicts](#local-hookspath-conflicts). No value at all: run `sievehook install`. Also make sure the fake token has the right [shape](#what-sievehook-catches-and-what-it-wont). |
+| A commit with a fake token succeeds | Check `git config --show-origin core.hooksPath` inside that repo. A repo-level value (Husky and similar) overrides sievehook: see [Local hooksPath conflicts](docs/hook-conflicts.md#local-hookspath-conflicts). No value at all: run `sievehook install`. Also make sure the fake token has the right [shape](#what-sievehook-catches-and-what-it-wont). |
 | `sievehook: could not locate the sievehook binary` on every commit | sievehook was removed without `sievehook uninstall`. Reinstall it, or undo by hand: `git config --global --unset core.hooksPath && rm -rf ~/.sievehook` |
 | `sievehook: failed to prepare gitleaks` or `trufflehog` | The download failed. Check access to `github.com` (`HTTPS_PROXY` is honoured) and commit again. A checksum mismatch installs nothing, on purpose. |
 | trufflehog fails with no finding | It could not run or reach a provider; check the network and commit again. |
@@ -181,38 +167,6 @@ Rotate or revoke it.
 `git commit --no-verify` skips the hook altogether. With git older than 2.41, a
 `.gitattributes` entry such as `*.env -diff` also hides those files from
 gitleaks.
-
-## Verifying a release
-
-Each release publishes `checksums.txt`, a keyless [cosign](https://github.com/sigstore/cosign)
-signature for it (`checksums.txt.sigstore.json`), a per-archive SBOM, and a
-GitHub build-provenance attestation. To check a download (replace `X.Y.Z`):
-
-```sh
-gh release download vX.Y.Z -R chinmaymjog/sievehook \
-  -p checksums.txt -p checksums.txt.sigstore.json -p 'sievehook_X.Y.Z_*.tar.gz'
-
-# 1. checksums.txt was signed by this repo's release workflow
-cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json \
-  --certificate-identity "https://github.com/chinmaymjog/sievehook/.github/workflows/release.yml@refs/tags/vX.Y.Z" \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-
-# 2. your archive matches checksums.txt (use `shasum -a 256 -c` on macOS)
-sha256sum -c --ignore-missing checksums.txt
-
-# 3. the archive was built by that workflow from this repo
-gh attestation verify sievehook_X.Y.Z_linux_amd64.tar.gz -R chinmaymjog/sievehook
-```
-
-Releases published before signing was added (up to and including v0.3.0)
-have only `checksums.txt`.
-
-Releases up to and including v0.3.1 were published as `shield`: their files are
-named `shield_*`, and v0.3.1 is signed under the `shield-go` repository name, so
-the commands above do not match them.
-
-For what sievehook does and does not defend against, see the
-[threat model](docs/threat-model.md).
 
 ## How scanning works
 
@@ -291,107 +245,6 @@ miss on a realistically-shaped, reasonably-random fake secret is a bug;
 please report it. A miss on a malformed or placeholder-looking one is
 usually working as intended — this section is why.
 
-## Deny-list guard
-
-Secrets are not the only thing that should stay out of a repository: internal
-project names, customer names, addresses and similar terms can matter just as
-much. The deny-list guard blocks any commit or push that adds a term from a
-private list. It is off until you create the list.
-
-```sh
-sievehook install            # also installs the commit-msg and pre-push shims
-sievehook denylist init      # writes ~/.config/sievehook/denylist, mode 600
-```
-
-Edit that file. It lives outside every repository and must stay private:
-
-```text
-# where the guard applies: a remote URL and/or a repository path
-remote: github\.com[:/]yourname/
-path: /repos/personal/
-
-# the terms: Go (RE2) regular expressions, case-insensitive; \b marks a word boundary
-\bprojectcodename
-customername
-```
-
-- **Scope is required.** Without a `remote:` or `path:` line the guard does
-  nothing, so repositories where the terms are normal are never affected. A
-  repo is in scope when a remote URL or its path matches. A push is checked when
-  its destination URL matches.
-- **What is checked.** `pre-commit`: staged added lines, staged file paths, and
-  the author and committer identity. `commit-msg`: the message. `pre-push`: every
-  outgoing commit (identity, message, paths, added lines), including commits made
-  with `--no-verify`.
-- **Matches are never printed.** Findings are `path:line` or a commit hash, and a
-  path that itself matches is shown as `[path hidden]`, so the terms do not end up
-  in scrollback or logs.
-- **Fails closed on a broken file.** An invalid pattern blocks the commit with a
-  message that does not repeat the pattern; a missing file means "not configured".
-- **Lock files and SVGs are skipped**, since hashes cause accidental matches.
-- `sievehook denylist status` shows the effective config and whether the guard is
-  active in the current repo; `sievehook denylist check` audits a repo's whole local
-  history by hand.
-
-Like any local hook, it can be skipped (`git push --no-verify`). Pair it with a
-server-side check for a backstop.
-
-## Local hooksPath conflicts
-
-`core.hooksPath` is git's lowest-precedence hook setting: any repo with its
-own **local** `core.hooksPath` (most commonly set by Husky or another
-JS-based hook manager) silently overrides sievehook's global one for that repo
-— no error, no warning, nothing in the commit output to indicate it's not
-being scanned.
-
-```sh
-sievehook check-conflicts [root]
-```
-
-scans for exactly this (`sievehook install` also runs it automatically right
-after installing). With no argument it walks a handful of common developer
-directories under `$HOME` (`repos`, `src`, `work`, `workspace`); pass an
-explicit root to scope it, or set `SIEVEHOOK_DEEP_CONFLICT_SCAN=true` to
-walk the whole home directory. If it finds a conflict, the fix is to have
-that repo's existing hook manager also invoke sievehook's hook — `sievehook
-check-conflicts` prints the exact line to add (e.g. to `.husky/pre-commit`)
-for each conflicting repo it finds.
-
-sievehook cannot warn you at commit time: in such a repo its hook never runs. A
-repo that adds an override after install is only found the next time you run the
-check. To run it daily, add this line with `crontab -e`, replacing
-`/path/to/sievehook` with the output of `command -v sievehook`:
-
-```text
-0 10 * * * /path/to/sievehook check-conflicts | grep -B1 'NOT scanned' > "$HOME/.sievehook-conflicts"
-```
-
-Then add this to your shell profile, so a new terminal lists any unscanned repo:
-
-```sh
-[ -s "$HOME/.sievehook-conflicts" ] && cat "$HOME/.sievehook-conflicts"
-```
-
-The check covers the same directories as above; pass a root if your repos live
-elsewhere.
-
-## Repos' own `.git/hooks`
-
-Once a global `core.hooksPath` is set, git ignores each repo's own
-`.git/hooks/` directory. To avoid silently disabling hooks such as the
-`pre-commit` framework, git-lfs (`pre-push`, `post-checkout`, ...) or a
-`commit-msg` hook, `sievehook install` handles them for you:
-
-- the `pre-commit` shim runs the scan first and, only if it passes, chains
-  to `$(git rev-parse --git-common-dir)/hooks/pre-commit` when executable;
-- thin shims for the other standard hook names exec
-  `.git/hooks/<name>` when it is present and executable; repos without
-  their own hooks behave exactly as before.
-
-`sievehook check-conflicts` also lists repos that have executable, non-`.sample`
-files in `.git/hooks` (informational). Re-run `sievehook install` after
-upgrading to get the new shims.
-
 ## Engine versions (gitleaks / trufflehog)
 
 Nothing needs to be pre-installed — gitleaks and trufflehog are downloaded
@@ -417,121 +270,13 @@ the new version, and any other cached versions of that engine are deleted
 automatically — the cache only ever holds the versions the installed sievehook
 actually uses. `sievehook uninstall` clears the whole cache.
 
-## Forking this for your own org
+## More documentation
 
-Sievehook has no dependency on any other repo and no assumptions baked in
-about who's using it — forking it to run against your own repos, under
-your own name, with your own rules, is the expected way to adopt it beyond
-personal use. Things you'll likely want to change:
-
-- **Your own Homebrew tap.** Update `brews.repository` (owner/name) in
-  [`.goreleaser.yaml`](.goreleaser.yaml) to your own tap repo, and
-  `release.github` to your own GitHub repo. CI needs a `GITHUB_TOKEN` (repo
-  scope) and a `HOMEBREW_TAP_TOKEN` (repo-scope PAT on the tap repo) — see
-  [`.github/workflows/release.yml`](.github/workflows/release.yml).
-- **Your own detection ruleset.** The gitleaks config is embedded straight
-  into the binary from
-  [`internal/scan/gitleaks.toml`](internal/scan/gitleaks.toml) (see
-  [`internal/scan/config.go`](internal/scan/config.go)) — edit it and cut a
-  release; there's nothing to configure at runtime.
-- **Your own engine version pins**, if you want a newer/older
-  gitleaks/trufflehog than the versions this repo currently trusts — see
-  [Engine versions](#engine-versions-gitleaks--trufflehog) above.
-- **The module path**, if you want `go install`/imports to point at your
-  fork rather than `github.com/chinmaymjog/sievehook` — update `go.mod` and
-  the import paths under `internal/`.
-- **`SIEVEHOOK_HOME`**, if you don't want the default
-  `~/.sievehook` state directory — every command in this repo
-  reads it from that one env var (`internal/engines/home.go`), so it's a
-  single override point, useful for testing without touching a real
-  machine's global git config (see [Development](#development) below).
-
-None of this requires touching the install/uninstall/scan logic itself —
-it's all either a config value or a file swap.
-
-## Development
-
-```sh
-go build -o bin/sievehook ./cmd/sievehook
-go vet ./...
-go test ./...
-```
-
-To exercise `install`/`uninstall` without touching your real machine's
-global git config or `~/.sievehook`, sandbox both:
-
-```sh
-export GIT_CONFIG_GLOBAL=$(mktemp)          # isolates git's global config
-export SIEVEHOOK_HOME=$(mktemp -d) # isolates sievehook's state dir
-./bin/sievehook install
-# ...test...
-./bin/sievehook uninstall
-```
-
-## Testing
-
-[`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) runs on disposable
-macOS and Ubuntu runners:
-
-- on pull requests, builds the code, installs it as the global hook and checks
-  that real commits are blocked and allowed ([`scripts/e2e.sh`](scripts/e2e.sh));
-- weekly, also installs the **published** release with the
-  [manual commands](#without-homebrew) and blocks a commit.
-
-The Homebrew install is tested in
-[homebrew-tap](https://github.com/chinmaymjog/homebrew-tap).
-
-What is faked: the credentials are random strings, so trufflehog's live
-verification never finds anything and the blocks come from gitleaks and the
-deny-list. Publishing a release is not tested.
-
-## Releasing
-
-Release tags cannot be moved or deleted, and published releases are immutable.
-If anything fails after the release is published, fix it and release the next
-patch version; do not re-run the old tag.
-
-Push a `vX.Y.Z` tag to `main`. A GitHub Actions workflow runs
-[goreleaser](https://goreleaser.com) (see
-[`.goreleaser.yaml`](.goreleaser.yaml)), which cross-builds
-`darwin`/`linux` × `amd64`/`arm64` binaries, publishes a GitHub Release
-with the archives attached, and pushes the matching `Formula/sievehook.rb` to
-the configured Homebrew tap. Before publishing anything, the workflow runs the
-tests and checks that `HOMEBREW_TAP_TOKEN` can still reach the tap. The tap's
-`main` is protected, so that token must belong to one of its admins.
-
-## Commands
-
-- `sievehook install` — set up sievehook as the global git pre-commit hook
-  (`core.hooksPath` + hook script). Run once per machine after
-  `brew install`; safe to re-run any time (e.g. after upgrading sievehook).
-- `sievehook uninstall` — reverse `sievehook install`: unset `core.hooksPath`
-  (only if it's still sievehook's own — a hooksPath you've since pointed
-  elsewhere is left untouched) and remove `~/.sievehook`.
-- `sievehook hook-run` — run as the git pre-commit hook (scans staged files).
-  Invoked automatically by the hook script `sievehook install` writes; not
-  meant to be run by hand.
-- `sievehook check-conflicts [root]` — report repos with a conflicting local
-  `core.hooksPath`.
-- `sievehook denylist init|status|check` — manage the optional deny-list guard
-  (see "Deny-list guard"). `sievehook denylist hook ...` is invoked by the hooks
-  `sievehook install` writes; not meant to be run by hand.
-- `sievehook version` — print the sievehook version.
-
-## Design notes
-
-- No third-party CLI framework (no cobra/pflag) — stdlib `flag` plus a
-  small dispatcher is enough for a handful of subcommands, and keeps this
-  security tool's dependency graph at zero external Go modules.
-- gitleaks and trufflehog are shelled out to as standalone downloaded
-  binaries, not vendored as Go libraries — each stays independently
-  updatable via its own upstream release process.
-- `sievehook install` doesn't happen automatically as a Homebrew
-  `post_install` step, on purpose: it mutates git's *global* config, which
-  reaches beyond this formula's install prefix and would fire in any
-  environment `brew install` runs in (including CI/containers that just
-  want the binary). Homebrew also has no matching `post_uninstall` hook for
-  Formulas, so an automatic install would be asymmetric with an explicit
-  `sievehook uninstall`. Keeping it an explicit, auditable command is a
-  deliberate tradeoff for a security tool — the Homebrew formula's caveats
-  message points at it so it isn't easy to miss.
+- [Deny-list guard](docs/deny-list.md): block private terms such as project or
+  customer names
+- [Hook conflicts](docs/hook-conflicts.md): repos that override sievehook, and
+  repos with their own hooks
+- [Verifying a release](docs/verifying.md)
+- [Threat model](docs/threat-model.md)
+- [Contributing](CONTRIBUTING.md) and [releasing](docs/releasing.md)
+- [Changelog](CHANGELOG.md)

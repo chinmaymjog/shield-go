@@ -39,7 +39,7 @@ sboms:
 
 # Keyless cosign signature over checksums.txt, using the release workflow's
 # GitHub OIDC identity. Published as checksums.txt.sigstore.json; see
-# "Verifying a release" in the README.
+# docs/verifying.md.
 signs:
   - cmd: cosign
     artifacts: checksum

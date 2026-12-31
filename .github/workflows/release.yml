@@ -26,6 +26,13 @@ jobs:
           go-version-file: go.mod
       # Release tags and published releases cannot be changed, so check what
       # can be checked before anything is published.
+      - name: Take the release notes from the changelog
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" 'index($0, "## [" v "]") == 1 {on=1; next} /^## \[|^\[.*\]: / {on=0} on' \
+            CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md" || {
+            echo "::error::CHANGELOG.md has no section '## [$version]' (see docs/releasing.md)"; exit 1; }
       - run: go vet ./... && go test ./...
       - name: Check the Homebrew tap token
         env:
@@ -42,7 +49,7 @@ jobs:
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: release --clean
+          args: release --clean --release-notes=${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
