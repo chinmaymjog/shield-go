@@ -115,8 +115,8 @@ sievehook does not trust:
 
 - **Mitigation:** releases are signed keylessly with cosign, carry a per-archive
   SBOM and a GitHub build-provenance attestation, so users can check a download
-  against the release workflow that built it. Verification steps are in the
-  README. (#39)
+  against the release workflow that built it. Verification steps are in
+  [Verifying a release](verifying.md). (#39)
 - **Status:** configured but **not yet exercised by a real release**. Treat the
   controls as unproven until the first signed release has been verified.
 - **Residual:** releases made before signing was added have only
@@ -164,7 +164,7 @@ directory with `SIEVEHOOK_DEEP_CONFLICT_SCAN=true`) and report repos whose local
 `core.hooksPath` overrides sievehook's. The check is informational and only runs
 when invoked, so a repo that adds an override later is not noticed until it is
 run again. This cannot be closed from inside the hook, which never runs in such a
-repo; the README shows how to run the check daily. `--no-verify` is not defended
+repo; [Hook conflicts](hook-conflicts.md) shows how to run the check daily. `--no-verify` is not defended
 against (see below).
 
 Because a global hooks path disables each repo's own `.git/hooks`, sievehook also
